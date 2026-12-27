@@ -36,3 +36,40 @@ test("Worker checks HTTPS origin, bindings and rate limits before auth", async (
     429,
   );
 });
+
+test("Worker normalizes production origin consistently without disclosing values", async () => {
+  const env = {
+    ORIGIN: " https://example.test/ ",
+    GOOGLE_CLIENT_ID: "test",
+    GOOGLE_CLIENT_SECRET: "hidden",
+    DATABASE_URL: "private",
+    LIMIT: { limit: async () => ({ success: true }) },
+  };
+  const mode = new Request("https://example.test/api/mode");
+  assert.equal((await worker.fetch(mode, env)).status, 200);
+  const start = await worker.fetch(
+    new Request("https://example.test/api/auth/google/start"),
+    env,
+  );
+  assert.equal(
+    new URL(start.headers.get("location")!).searchParams.get("redirect_uri"),
+    "https://example.test/api/auth/google/callback",
+  );
+  const bad = {
+    ...env,
+    ORIGIN: "https://example.test/path",
+    GOOGLE_CLIENT_ID: " ",
+  };
+  const response = await worker.fetch(mode, bad);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: 503,
+    check: ["ORIGIN", "GOOGLE_CLIENT_ID"],
+  });
+  assert.deepEqual(
+    await (
+      await worker.fetch(new Request("https://example.test/api/me"), bad)
+    ).json(),
+    { error: 503 },
+  );
+});

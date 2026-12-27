@@ -35,19 +35,26 @@ export default {
     )
       return new Response(null, { status: 429 });
     // Reject preview hosts and incomplete production settings before opening a session.
-    const origin = new URL(req.url).origin;
-    if (
-      !origin.startsWith("https://") ||
-      origin !== env.ORIGIN ||
-      !env.GOOGLE_CLIENT_ID?.trim() ||
-      !env.GOOGLE_CLIENT_SECRET?.trim() ||
-      !env.DATABASE_URL?.trim()
-    ) {
+    const url = new URL(req.url);
+    const origin = env.ORIGIN?.trim().replace(/\/$/, "");
+    const issues: string[] = [];
+    if (url.protocol !== "https:" || url.origin !== origin)
+      issues.push("ORIGIN");
+    for (const key of [
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "DATABASE_URL",
+    ] as const) {
+      if (!env[key]?.trim()) issues.push(key);
+    }
+    if (issues.length) {
       return Response.json(
-        { error: 503 },
+        url.pathname === "/api/mode"
+          ? { error: 503, check: issues }
+          : { error: 503 },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
-    return api.fetch(req, env);
+    return api.fetch(req, { ...env, ORIGIN: origin });
   },
 };
