@@ -79,7 +79,7 @@ test("Worker looks up sessions over Neon HTTPS and rejects unknown sessions", as
     ORIGIN: "https://example.test",
     GOOGLE_CLIENT_ID: "test",
     GOOGLE_CLIENT_SECRET: "test",
-    DATABASE_URL: "postgresql://test:test@ep-test.example.neon.tech/neondb",
+    DATABASE_URL: "psql 'postgresql://test:test@ep-test.example.neon.tech/neondb'",
     LIMIT: { limit: async () => ({ success: true }) },
   };
   const fetchMock = t.mock.method(globalThis, "fetch", async () =>
@@ -100,4 +100,22 @@ test("Worker looks up sessions over Neon HTTPS and rejects unknown sessions", as
   assert.match(String(url), /^https:\/\//);
   assert.match(String(init.body), /join sessions/);
   assert.doesNotMatch(String(init.body), /invalid-connection-check/);
+});
+test("database setup diagnostics never expose a malformed secret", async () => {
+  const env = {
+    ORIGIN: "https://example.test",
+    GOOGLE_CLIENT_ID: "test",
+    GOOGLE_CLIENT_SECRET: "test",
+    DATABASE_URL: "private-invalid-url",
+    LIMIT: { limit: async () => ({ success: true }) },
+  };
+  const res = await worker.fetch(
+    new Request(env.ORIGIN + "/api/me", {
+      headers: { cookie: "session=test" },
+    }),
+    env,
+  );
+  assert.equal(res.status, 500);
+  assert.equal(res.headers.get("X-Exam-Check"), "DB_URL");
+  assert.deepEqual(await res.json(), { error: 500 });
 });

@@ -1,4 +1,4 @@
-import { neon, Client } from "@neondatabase/serverless";
+import { neon, Client, NeonDbError } from "@neondatabase/serverless";
 import { app } from "./app";
 import type { Config } from "./core";
 type Bindings = Config & {
@@ -8,12 +8,46 @@ type Bindings = Config & {
 const api = app((c) => ({
   // Fixed SQL batches need no persistent socket in the Worker.
   async batch(statements) {
-    const sql = neon((c.env as Bindings).DATABASE_URL.trim(), {
-      fetchOptions: { signal: AbortSignal.timeout(12000) },
-    });
-    return sql.transaction(
-      statements.map(([text, ...args]) => sql.query(text, args)),
-    );
+    const url = (c.env as Bindings).DATABASE_URL.trim();
+    let stage = "DB_URL";
+    try {
+      const parsed = new URL(url);
+      if (
+        !["postgres:", "postgresql:"].includes(parsed.protocol) ||
+        !parsed.hostname ||
+        !parsed.username ||
+        !parsed.password
+      )
+        throw new Error("Invalid database configuration");
+      const sql = neon(url, {
+        fetchOptions: { signal: AbortSignal.timeout(12000) },
+      });
+      stage = "DB_REQUEST";
+      return await sql.transaction(
+        statements.map(([text, ...args]) => sql.query(text, args)),
+      );
+    } catch (e) {
+      if (stage === "DB_REQUEST" && e instanceof NeonDbError) {
+        switch (e.code) {
+          case "28P01":
+          case "28000":
+            stage = "DB_AUTH";
+            break;
+          case "42501":
+            stage = "DB_PERMISSION";
+            break;
+          case "42P01":
+          case "3D000":
+            stage = "DB_SCHEMA";
+            break;
+          default:
+            stage = e.sourceError ? "DB_NETWORK" : "DB_QUERY";
+        }
+      }
+      // Never return raw driver errors, connection strings or SQL parameters.
+      if (c.req.path === "/api/me") c.header("X-Exam-Check", stage);
+      throw e;
+    }
   },
   async tx(fn) {
     const client = new Client({
@@ -69,6 +103,11 @@ export default {
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
-    return api.fetch(req, { ...env, ORIGIN: origin });
+    // Neon Console can copy a complete psql command. Extract just its URI.
+    const raw = env.DATABASE_URL.trim();
+    const uri =
+      raw.match(/^(?:psql\s+)?(['"])(postgres(?:ql)?:\/\/[^\s'"]+)\1$/)?.[2] ??
+      raw;
+    return api.fetch(req, { ...env, ORIGIN: origin, DATABASE_URL: uri });
   },
 };
