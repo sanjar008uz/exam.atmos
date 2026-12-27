@@ -57,3 +57,51 @@ test("OIDC redirect, PKCE, signature, nonce and returning profile with simulated
     1,
   );
 });
+
+test("callback rejects incomplete attempts before token exchange with only safe labels", async (t) => {
+  const env = {
+    ORIGIN: "https://example.test",
+    GOOGLE_CLIENT_ID: "client",
+    GOOGLE_CLIENT_SECRET: "private-secret",
+  };
+  const api = app(() => ({
+    batch: async () => assert.fail("unexpected database write"),
+    tx: async () => assert.fail("unexpected transaction"),
+  }));
+  const warn = t.mock.method(console, "warn", () => {});
+  const network = t.mock.method(globalThis, "fetch", async () =>
+    assert.fail("unexpected network call"),
+  );
+  const start = await api.request("/api/auth/google/start", {}, env);
+  const cookie = start.headers.get("set-cookie")!.split(";")[0];
+  const state = new URL(start.headers.get("location")!).searchParams.get(
+    "state",
+  );
+  assert.ok(state);
+  const good = "state=" + state + "&code=private-code";
+  const cases = [
+    ["", good, "FLOW_MISSING"],
+    ["flow=partial", good, "FLOW_INVALID"],
+    [cookie, "code=private-code", "STATE_MISSING"],
+    [cookie, "state=different&code=private-code", "STATE_MISMATCH"],
+    [cookie, "state=" + state + "&error=private-error", "PROVIDER_ERROR"],
+    [cookie, "state=" + state, "CODE_MISSING"],
+  ] as const;
+  for (const [value, query, reason] of cases) {
+    const res = await api.request(
+      "/api/auth/google/callback?" + query,
+      { headers: value ? { cookie: value } : {} },
+      env,
+    );
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(res.headers.get("set-cookie"), null);
+    assert.deepEqual(await res.json(), { error: 403, check: reason });
+    assert.deepEqual(warn.mock.calls.at(-1)?.arguments, [
+      "oauth_callback: rejected",
+      { reason },
+    ]);
+  }
+  assert.equal(warn.mock.callCount(), cases.length);
+  assert.equal(network.mock.callCount(), 0);
+});

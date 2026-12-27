@@ -99,12 +99,29 @@ export async function start(c: C) {
   );
 }
 export async function callback(c: C) {
-  const [state, nonce, verifier] = (getCookie(c, "flow") || "").split(".");
+  // Only fixed labels may reach the response or logs, never values from Google or cookies.
+  const reject = (
+    reason:
+      | "FLOW_MISSING"
+      | "FLOW_INVALID"
+      | "STATE_MISSING"
+      | "STATE_MISMATCH"
+      | "PROVIDER_ERROR"
+      | "CODE_MISSING",
+  ) => {
+    console.warn("oauth_callback: rejected", { reason });
+    return c.json({ error: 403, check: reason }, 403);
+  };
+  const flow = getCookie(c, "flow");
+  if (!flow) return reject("FLOW_MISSING");
+  const [state, nonce, verifier] = flow.split(".");
+  if (!state || !nonce || !verifier) return reject("FLOW_INVALID");
+  const returnedState = c.req.query("state");
+  if (!returnedState) return reject("STATE_MISSING");
+  if (state !== returnedState) return reject("STATE_MISMATCH");
   const code = c.req.query("code");
-  check(
-    state && state === c.req.query("state") && nonce && verifier && code,
-    403,
-  );
+  if (!code)
+    return reject(c.req.query("error") ? "PROVIDER_ERROR" : "CODE_MISSING");
   deleteCookie(c, "flow", { path: "/" });
   console.info("oauth_callback: state_validated");
   const res = await fetch("https://oauth2.googleapis.com/token", {
