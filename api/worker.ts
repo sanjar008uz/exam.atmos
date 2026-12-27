@@ -45,6 +45,7 @@ const api = app((c) => ({
         }
       }
       // Never return raw driver errors, connection strings or SQL parameters.
+      console.error("database_batch_failed", { stage, code: e instanceof NeonDbError && /^[0-9A-Z]{5}$/.test(e.code ?? "") ? e.code : undefined });
       if (c.req.path === "/api/me") c.header("X-Exam-Check", stage);
       throw e;
     }
