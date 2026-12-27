@@ -58,7 +58,7 @@ export async function authenticate(c: C) {
   const digest = await hash(token);
   const [[u]] = await c.var.db.batch([
     [
-      "select u.id,name,email,avatar,role from users u join sessions s on s.student=u.id where token=$1 and expires>now()",
+      "select u.id,name,email,avatar,role,preferences from users u join sessions s on s.student=u.id where token=$1 and expires>now()",
       digest,
     ],
   ]);

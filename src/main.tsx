@@ -1,3 +1,4 @@
+import "./theme";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -18,16 +19,23 @@ import {
   ChevronRight,
   BookOpen,
 } from "lucide-react";
-import { request, go, Failure, failureKey, type Row } from "./client";
+import { request, Failure, failureKey, type Row } from "./client";
 import {
+  languageChosen,
   LanguageProvider,
   LanguagePicker,
   useLanguage,
   type Key,
 } from "./i18n";
+import Setup from "./Setup";
+import { Account, Overview } from "./Account";
+import { Footer, Info, information } from "./Footer";
+
 import Landing, { Logo } from "./Landing";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./phase.css";
+const hasLanguage = languageChosen();
 const Exam = lazy(() => import("./Exam"));
 const Admin = lazy(() => import("./Admin"));
 const icons = new Map([
@@ -55,11 +63,9 @@ function Dashboard({
     [page, pageTo] = useState(0),
     [error, fail] = useState<Key>();
   const [choices, choose] = useState<string[]>([]),
-    [total, count] = useState(1),
-    [minutes, time] = useState(10),
     [review, confirm] = useState(false),
     [busy, wait] = useState(false);
-  const [id, newId] = useState(() => crypto.randomUUID());
+
   useEffect(() => {
     Promise.all([request("catalog"), request("history?page=" + page)])
       .then(([catalog, history]) => {
@@ -83,16 +89,6 @@ function Dashboard({
       choices.every((v, i) => s[keys[i]] === v),
     ),
     subject = list[0];
-  async function start() {
-    wait(true);
-    try {
-      await request("attempts", { id, subject: subject.id, total, minutes });
-      go("exam/" + id);
-    } catch (e: any) {
-      fail(failureKey(e));
-      wait(false);
-    }
-  }
   const Icon = [ClipboardList, Landmark, GraduationCap, BookOpen][n];
   const max = subject && Math.min(subject.available, data.limits.count);
   const labels = [
@@ -107,12 +103,12 @@ function Dashboard({
       <section className="welcome">
         {profile ? (
           <div className="identity">
-            {user.avatar ? (
+            {user.preferences?.photo || user.avatar ? (
               <img
                 width="56"
                 height="56"
                 alt=""
-                src={user.avatar}
+                src={user.preferences?.photo || user.avatar}
                 referrerPolicy="no-referrer"
               />
             ) : (
@@ -121,19 +117,34 @@ function Dashboard({
               </span>
             )}
             <div>
-              <h1>{user.name}</h1>
+              <h1>{user.preferences?.displayName || user.name}</h1>
               <small>{user.email}</small>
+              <small>
+                {[
+                  user.preferences?.university,
+                  user.preferences?.faculty,
+                  user.preferences?.year
+                    ? t("year") + " " + user.preferences.year
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+              <a className="moreSettings" href="#settings">
+                {t("setupProfile")} →
+              </a>
             </div>
           </div>
         ) : (
           <>
             <h1>
-              {t("hello")}, {user.name}!
+              {t("hello")}, {user.preferences?.displayName || user.name}!
             </h1>
             <p>{n ? t("continueSetup") : t("choose")}</p>
           </>
         )}
       </section>
+      {profile && <Overview />}
       <div className={profile ? "profile" : "workspace"}>
         {!profile && (
           <section className="card setup">
@@ -162,7 +173,6 @@ function Dashboard({
                     fail(undefined);
                     if (review) confirm(false);
                     else {
-                      count(1);
                       choose(choices.slice(0, -1));
                     }
                   }}
@@ -201,69 +211,17 @@ function Dashboard({
               ))
             ) : !max ? (
               <p>{t("noQuestions")}</p>
-            ) : review ? (
-              <>
-                <dl className="summary">
-                  <div>
-                    <dt>{t("count")}</dt>
-                    <dd>{total}</dd>
-                  </div>
-                  <div>
-                    <dt>{t("time")}</dt>
-                    <dd>
-                      {minutes} {t("mins")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t("perAnswer")}</dt>
-                    <dd>
-                      {data.limits.points} {t("points")}
-                    </dd>
-                  </div>
-                </dl>
-                <button disabled={busy} onClick={start}>
-                  {t("start")} <ArrowRight />
-                </button>
-              </>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  newId(crypto.randomUUID());
-                  confirm(true);
+              <Setup
+                {...{
+                  subject,
+                  limits: data.limits,
+                  review,
+                  confirm,
+                  busy,
+                  wait,
                 }}
-              >
-                <div className="inputs">
-                  <label>
-                    {t("count")} <small>1–{max}</small>
-                    <input
-                      required
-                      type="number"
-                      min="1"
-                      max={max}
-                      value={total || ""}
-                      onChange={(e) => count(+e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t("time")}{" "}
-                    <small>
-                      1–{data.limits.minutes} {t("mins")}
-                    </small>
-                    <input
-                      required
-                      type="number"
-                      min="1"
-                      max={data.limits.minutes}
-                      value={minutes || ""}
-                      onChange={(e) => time(+e.target.value)}
-                    />
-                  </label>
-                </div>
-                <button>
-                  {t("check")} <ArrowRight />
-                </button>
-              </form>
+              />
             )}
             {error && <p role="alert">{t(error)}</p>}
           </section>
@@ -286,6 +244,7 @@ function Dashboard({
             <a className="record row" key={a.id} href={"#exam/" + a.id}>
               <div>
                 <b>{name(a.name)}</b>
+                <small>{t(a.mode === "exam" ? "exam" : "practice")}</small>
                 <small>
                   {new Date(a.started).toLocaleString(lang, {
                     dateStyle: "short",
@@ -295,7 +254,9 @@ function Dashboard({
               </div>
               <span className={a.finished ? "chip" : "resume"}>
                 {a.finished
-                  ? a.score + " / " + a.total * a.points
+                  ? a.result
+                    ? a.result.sum.toLocaleString(lang) + " / 100"
+                    : a.score + " / " + a.total * a.points
                   : t("resume")}
               </span>
             </a>
@@ -322,7 +283,7 @@ function Dashboard({
   );
 }
 function App() {
-  const { t } = useLanguage();
+  const { t, change } = useLanguage();
   const [route, routeTo] = useState(location.hash.slice(1)),
     [user, set] = useState<Row | null>(),
     [local, mode] = useState(false),
@@ -337,17 +298,39 @@ function App() {
         mode(m.local);
         return request("me");
       })
-      .then(set)
+      .then((u) => {
+        set(u);
+        if (!hasLanguage && u.preferences?.language)
+          change(u.preferences.language);
+        if (u.preferences?.theme)
+          document.documentElement.dataset.theme = u.preferences.theme;
+      })
       .catch((e) =>
         e instanceof Failure && e.status === 401
           ? set(null)
           : fail(failureKey(e)),
       );
   }, []);
+  useEffect(() => {
+    if (user && route !== "settings")
+      document.documentElement.dataset.theme =
+        user.preferences?.theme ?? "system";
+  }, [user, route]);
   if (user === undefined)
     return <main className="inner wrap">{t(error ?? "loading")}</main>;
-  if (!user) return <Landing local={local} />;
+
   const [page, id] = route.split("/");
+  if (information.includes(page)) return <Info page={page} />;
+  if (!user) return <Landing local={local} />;
+  if (page === "settings" || (!user.preferences && !local && page !== "exam"))
+    return (
+      <Account
+        user={user}
+        welcome={!user.preferences && page !== "settings"}
+        save={set}
+      />
+    );
+
   return (
     <>
       <header>
@@ -401,6 +384,7 @@ function App() {
           )}
         </Suspense>
       </main>
+      {page !== "exam" && <Footer />}
     </>
   );
 }

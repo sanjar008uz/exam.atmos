@@ -27,3 +27,22 @@ test("schema installation leaves all application tables empty until explicit cat
   assert.equal((await pg.query("select * from catalog")).rows.length, 5);
   assert.equal((await pg.query("select * from questions")).rows.length, 0);
 });
+import { readFileSync } from "node:fs";
+import { upgradeSQL } from "../release";
+test("production upgrade preserves old timed attempts and supports redeployment", async (t) => {
+  const pg = new PGlite();
+  t.after(() => pg.close());
+  await pg.exec("create table migrations(version text primary key)");
+  for (const f of ["001", "002", "003"])
+    await pg.exec(readFileSync("db/" + f + ".sql", "utf8"));
+  await pg.exec(`insert into users(provider,sub,name) values('google','demo','Test');
+ insert into attempts(id,student,subject,total,minutes,points,expires)
+ select gen_random_uuid(),u.id,s.id,10,40,1,now()+interval '40 minutes' from users u,subjects s limit 1`);
+  await pg.query(upgradeSQL());
+  await pg.query(upgradeSQL());
+  assert.deepEqual(
+    (await pg.query("select mode,total,minutes,rules from attempts")).rows,
+    [{ mode: "legacy", total: 10, minutes: 40, rules: null }],
+  );
+  assert.equal((await pg.query("select * from users")).rows.length, 1);
+});

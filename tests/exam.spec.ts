@@ -17,6 +17,7 @@ for (const width of [1280, 375]) {
         .click();
     }
     await page.getByLabel("Savollar soni").fill("2");
+    await page.locator("input[name=coursework]").fill("35");
     await page.getByText("Tekshirish", { exact: true }).click();
     await page.getByRole("button", { name: "Boshlash" }).click();
     await expect(page.getByText("Saqlandi", { exact: true })).toBeVisible();
@@ -68,7 +69,7 @@ test("public landing and guidance on a small screen", async ({ page }) => {
     page.getByRole("link", { name: "Google orqali kirish" }),
   ).toHaveAttribute("href", "/api/auth/google/start");
   await expect(page.getByText("Demo admin")).toHaveCount(0);
-  for (const name of ["Qanday ishlaydi?", "Maxfiylik va foydalanish"]) {
+  for (const name of ["Qanday ishlaydi?"]) {
     await page.getByRole("button", { name }).click();
     await expect(page.getByRole("dialog", { name })).toBeVisible();
     expect(
@@ -137,6 +138,7 @@ test("switch languages without losing the exam or the answer", async ({
     await page.locator("button.line").filter({ hasText: label }).click();
   }
   await page.getByLabel("Количество вопросов").fill("2");
+  await page.locator("input[name=coursework]").fill("35");
   await language.selectOption("en");
   await expect(page.getByLabel("Number of questions")).toHaveValue("2");
   await page.getByRole("button", { name: "Review" }).click();
@@ -163,4 +165,51 @@ test("switch languages without losing the exam or the answer", async ({
   await expect(page.getByText("Answer review")).toBeVisible();
   await page.getByLabel("Profile").click();
   await expect(page.getByText("Exam history")).toBeVisible();
+});
+test("untimed practice and profile settings at phone width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Maxfiylik siyosati" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Maxfiylik siyosati" }),
+  ).toBeVisible();
+  await page.locator(".logo").click();
+  await page.getByText("DEMO sifatida kirish").click();
+  for (const v of [
+    "Sessiya imtihoni",
+    "TATU",
+    "AKT sohasi",
+    "Amaliy matematika",
+  ])
+    await page.locator("button.line").filter({ hasText: v }).first().click();
+  await page.getByRole("button", { name: "Erkin mashq" }).click();
+  await page.getByText("Tekshirish", { exact: true }).click();
+  await page.getByRole("button", { name: "Boshlash" }).click();
+  await expect(page.getByText("Vaqt cheklanmagan")).toBeVisible();
+  await page.locator(".option").first().click();
+  await expect(page.locator(".feedback")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".feedback")).toBeVisible();
+  await expect(page.locator(".option").last()).toBeDisabled();
+  page.once("dialog", (d) => d.accept());
+  await page.getByText("Yakunlash", { exact: true }).click();
+  await expect(page.locator(".gauge")).toContainText("%");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Natijani yuklash" }).click();
+  expect((await download).suggestedFilename()).toBe("Exam-Atmos.png");
+  await page.getByLabel("Profil").click();
+  await page.locator(".moreSettings").click();
+  await page.getByLabel("Ism va familiya").fill("Demo Example");
+  await page.getByRole("button", { name: "Tungi" }).click();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Saqlash" }).click();
+  await expect(page.locator(".welcome")).toContainText("Demo Example");
+  await expect(page.locator("html")).toHaveAttribute("data-dark", "");
+  await page.reload();
+  await expect(page.locator(".welcome")).toContainText("Demo Example");
+  await expect(page.locator("html")).toHaveAttribute("data-dark", "");
 });

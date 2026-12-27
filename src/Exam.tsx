@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Score from "./Score";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import {
@@ -9,7 +10,8 @@ import {
   Check,
   CloudCheck,
   CircleCheck,
-  RotateCcw,
+  Maximize,
+  Minimize,
 } from "lucide-react";
 import { useLanguage, type Key } from "./i18n";
 import { request, Failure, failureKey, type Row } from "./client";
@@ -41,6 +43,21 @@ const clock = (s: number) =>
   Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 export default function Exam({ id }: { id: string }) {
   const { t, name, question } = useLanguage();
+  const [missed, filter] = useState(false),
+    [fullscreen, full] = useState(false),
+    [switched, notice] = useState(false);
+  useEffect(() => {
+    const update = () => full(!!document.fullscreenElement);
+    const hidden = () => {
+      if (document.hidden) notice(true);
+    };
+    document.addEventListener("fullscreenchange", update);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("fullscreenchange", update);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, []);
   const path = "attempts/" + id;
   const [a, set] = useState<Row>(),
     [index, jump] = useState(0),
@@ -80,6 +97,10 @@ export default function Exam({ id }: { id: string }) {
           pending.current.clear();
           return;
         }
+        if (data.expires == null) {
+          show(saved);
+          return;
+        }
         deadline.current =
           performance.now() +
           Date.parse(data.expires) -
@@ -115,101 +136,82 @@ export default function Exam({ id }: { id: string }) {
     item = items[index],
     blank = items.filter((i) => !i.selected).length;
   if (a.finished) {
-    const right = a.score / a.points;
-    const percent = Math.round((100 * right) / a.total);
     return (
       <>
-        <h1>
-          {name(a.name)} · {t("result")}
-        </h1>
-        <section className="card results">
-          <div
-            className="ring"
-            style={{
-              background:
-                "conic-gradient(var(--blue) " + percent + "%, var(--light) 0)",
-            }}
+        <Score
+          a={a}
+          time={clock(
+            Math.floor((Date.parse(a.finished) - Date.parse(a.started)) / 1000),
+          )}
+        />
+        <div className="row actions">
+          <h2>{t("breakdown")}</h2>
+          <button
+            className="ghost"
+            aria-pressed={missed}
+            disabled={a.score === a.total * a.points}
+            onClick={() => filter(!missed)}
           >
-            <strong>{percent}%</strong>
-          </div>
-          <div>
-            <h2>
-              {a.score} / {a.total * a.points} {t("points")}
-            </h2>
-            <div className="actions stats">
-              <b className="ok">
-                {t("right")} {right}
-              </b>
-              <b className="wrong">
-                {t("wrong")} {a.total - blank - right}
-              </b>
+            {t("mistakes")}
+          </button>
+        </div>
+        {items.map((v, i) =>
+          missed && v.selected === v.correct ? null : (
+            <section key={v.id} className="card analysis">
+              <small
+                className={
+                  !v.selected ? "" : v.selected === v.correct ? "ok" : "wrong"
+                }
+              >
+                {!v.selected
+                  ? t("blank")
+                  : v.selected === v.correct
+                    ? t("right")
+                    : t("wrong")}
+              </small>
+              <h3>
+                {i + 1}. <MathText text={v.body} />
+              </h3>
+              <p>
+                {t("mine")} —{" "}
+                <MathText text={v.options[v.selected - 1] || t("blank")} />
+              </p>
               <b>
-                {t("blank")} {blank}
+                {t("correct")} — <MathText text={v.options[v.correct - 1]} />
               </b>
-              <b>
-                {t("time")}{" "}
-                {clock(
-                  Math.floor(
-                    (Date.parse(a.finished) - Date.parse(a.started)) / 1000,
-                  ),
-                )}
-              </b>
-            </div>
-            <div className="actions">
-              <a className="btn" href={"#retry/" + a.subject}>
-                <RotateCcw />
-                {t("again")}
-              </a>
-              <a className="ghost btn" href="#">
-                {t("home")}
-              </a>
-            </div>
-          </div>
-        </section>
-        <h2>{t("breakdown")}</h2>
-        {items.map((v, i) => (
-          <section key={v.id} className="card analysis">
-            <small
-              className={
-                !v.selected ? "" : v.selected === v.correct ? "ok" : "wrong"
-              }
-            >
-              {!v.selected
-                ? t("blank")
-                : v.selected === v.correct
-                  ? t("right")
-                  : t("wrong")}
-            </small>
-            <h3>
-              {i + 1}. <MathText text={v.body} />
-            </h3>
-            <p>
-              {t("mine")} —{" "}
-              <MathText text={v.options[v.selected - 1] || t("blank")} />
-            </p>
-            <b>
-              {t("correct")} — <MathText text={v.options[v.correct - 1]} />
-            </b>
-            <p>
-              <MathText text={v.explanation} />
-            </p>
-            <small>
-              {v.source} · {v.citation} {v.locator}
-            </small>
-          </section>
-        ))}
+              <p>
+                <MathText text={v.explanation} />
+              </p>
+              <small>
+                {v.source} · {v.citation} {v.locator}
+              </small>
+            </section>
+          ),
+        )}
       </>
     );
   }
   async function save(v: Row, delay = 600) {
     if (!alive.current || pending.current.get(v.id) !== v) return;
     try {
-      await request(
+      const feedback = await request(
         path + "/answers/" + v.id,
         { selected: v.selected, seq: v.seq, flag: v.flag },
         "PUT",
       );
-      if (pending.current.get(v.id) === v) pending.current.delete(v.id);
+      if (!alive.current || pending.current.get(v.id) !== v) return;
+      pending.current.delete(v.id);
+      if (feedback.correct)
+        set((old) =>
+          !old || old.finished
+            ? old
+            : {
+                ...old,
+                items: old.items.map((x: Row) =>
+                  x.id === v.id && x.seq === v.seq ? { ...x, ...feedback } : x,
+                ),
+              },
+        );
       if (!pending.current.size) show(saved);
     } catch (e) {
       if (pending.current.get(v.id) !== v) return;
@@ -247,6 +249,8 @@ export default function Exam({ id }: { id: string }) {
       wait(false);
     }
   }
+  const practice = a.mode === "practice";
+  const locked = busy || (!remaining && a.expires != null);
   const answered = items.length - blank;
   function navigate(i: number) {
     jump(i);
@@ -256,20 +260,48 @@ export default function Exam({ id }: { id: string }) {
     <>
       <div className="row exam-title">
         <h1>{name(a.name)}</h1>
-        <b
-          className={"timer" + (remaining <= 60 ? " urgent" : "")}
-          aria-label={t("remaining") + " " + clock(remaining)}
-        >
-          <Timer />
-          {clock(remaining)}
-        </b>
+        <div className="actions">
+          {document.fullscreenEnabled && (
+            <button
+              className="quiet"
+              aria-label={t(fullscreen ? "exitScreen" : "fullscreen")}
+              onClick={async () => {
+                try {
+                  if (document.fullscreenElement)
+                    await document.exitFullscreen();
+                  else await document.documentElement.requestFullscreen();
+                } catch {
+                  show("unavailable");
+                }
+              }}
+            >
+              {fullscreen ? <Minimize /> : <Maximize />}
+            </button>
+          )}
+          {a.expires ? (
+            <b
+              className={"timer" + (remaining <= 60 ? " urgent" : "")}
+              aria-label={t("remaining") + " " + clock(remaining)}
+            >
+              <Timer />
+              {clock(remaining)}
+            </b>
+          ) : (
+            <small>{t("unlimited")}</small>
+          )}
+        </div>
       </div>
+      {switched && !practice && (
+        <button className="quiet" onClick={() => notice(false)}>
+          {t("switched")} ×
+        </button>
+      )}
       <div className="workspace practice">
         <section className="card question">
           <div className="row">
             <b className="chip">{question(index + 1)}</b>
             <button
-              disabled={!remaining || busy}
+              disabled={locked}
               className="quiet flag"
               aria-pressed={item.flag}
               onClick={() => change({ flag: !item.flag })}
@@ -283,9 +315,11 @@ export default function Exam({ id }: { id: string }) {
           {item.options.map((v: string, i: number) => (
             <button
               key={i}
-              disabled={!remaining || busy}
+              disabled={locked || (practice && !!item.selected)}
               aria-pressed={item.selected === i + 1}
-              className="line option"
+              className={
+                "line option" + (item.correct === i + 1 ? " solution" : "")
+              }
               onClick={() => change({ selected: i + 1 })}
             >
               <span className="letter">{String.fromCharCode(65 + i)}</span>
@@ -295,6 +329,19 @@ export default function Exam({ id }: { id: string }) {
               {item.selected === i + 1 && <Check />}
             </button>
           ))}
+          {practice && item.correct && (
+            <div className="feedback" aria-live="polite">
+              <b
+                className={item.correct === item.selected ? "passed" : "wrong"}
+              >
+                {t(item.correct === item.selected ? "right" : "wrong")} ·{" "}
+                {t("correct")} {String.fromCharCode(64 + item.correct)}
+              </b>
+              <p>
+                <MathText text={item.explanation} />
+              </p>
+            </div>
+          )}
           <div className="row moves">
             <button
               className="ghost"
@@ -351,7 +398,7 @@ export default function Exam({ id }: { id: string }) {
           </div>
           <button
             className="finish"
-            disabled={!remaining || busy || pending.current.size > 0}
+            disabled={locked || pending.current.size > 0}
             onClick={submit}
           >
             <CircleCheck /> {t("finish")}

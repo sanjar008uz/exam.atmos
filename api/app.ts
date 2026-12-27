@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import { check, settings, type Env, type C, type DB } from "./core";
 import * as auth from "./auth";
 import * as exams from "./exams";
+import * as profile from "./profile";
 import * as admin from "./admin";
 export function app(database: (c: C) => DB, local = false) {
   const api = new Hono<Env>().basePath("/api");
@@ -60,11 +61,18 @@ export function app(database: (c: C) => DB, local = false) {
   });
   api.post("/auth/logout", auth.logout);
   api.get("/me", (c) => c.json(c.var.user));
+  api.put("/profile", profile.update);
+  api.delete("/profile", profile.remove);
+  api.get("/summary", profile.summary);
   api.get("/catalog", async (c) =>
     c.json({
       limits: settings(c),
       subjects: (
-        await c.var.db.batch([["select * from catalog order by name"]])
+        await c.var.db.batch([
+          [
+            "select c.*, coalesce((select json_agg(t) from (select topic,count(*)::int available from pool where subject=c.id group by topic order by topic)t),'[]'::json) topics from catalog c order by name",
+          ],
+        ])
       )[0],
     }),
   );

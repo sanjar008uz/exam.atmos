@@ -13,6 +13,174 @@ const index = { uz: 0, ru: 1, en: 2 };
 const storageKey = "exam-atmos-language";
 
 const messages = {
+  exam: ["Imtihon", "Экзамен", "Real exam"],
+  practice: ["Erkin mashq", "Тренировка", "Practice"],
+  realHint: [
+    "Vaqt cheklangan. Izohlar yakunida ochiladi.",
+    "Время ограничено. Разбор после завершения.",
+    "Timed test. Explanations appear at the end.",
+  ],
+  practiceHint: [
+    "Birinchi javob saqlanadi. Izohni darhol ko‘rasiz.",
+    "Сохраняется первый ответ. Пояснение видно сразу.",
+    "Your first answer counts. Feedback is immediate.",
+  ],
+  timed: ["Vaqtni cheklash", "Ограничить время", "Set a time limit"],
+  unlimited: ["Vaqt cheklanmagan", "Без таймера", "Untimed"],
+  allTopics: ["Barcha mavzular", "Все темы", "All topics"],
+  split: [
+    "Joriy va yakuniy ball taqsimoti",
+    "Распределение баллов",
+    "Coursework and exam weights",
+  ],
+  custom: ["Boshqa", "Свой вариант", "Custom"],
+  currentMax: [
+    "Joriy maksimal ball",
+    "Максимум за семестр",
+    "Coursework maximum",
+  ],
+  current: ["Joriy ball", "Баллы за семестр", "Coursework score"],
+  final: ["Yakuniy ball", "Баллы за экзамен", "Exam score"],
+  minimum: [
+    "Yakuniy imtihon uchun minimal ball",
+    "Минимум за экзамен",
+    "Minimum exam score",
+  ],
+  optionalMin: [
+    "Qo‘shimcha talab bo‘lmasa, 0 qoldiring.",
+    "Оставьте 0, если порога нет.",
+    "Leave at 0 if there is no minimum.",
+  ],
+  target: ["Maqsadli baho", "Целевая оценка", "Target grade"],
+  toPass: ["O‘tish uchun", "Для зачёта", "To pass"],
+  need: [
+    "Kerakli to‘g‘ri javoblar",
+    "Нужно верных ответов",
+    "Correct answers needed",
+  ],
+  unreachable: [
+    "Ball yetmaydi",
+    "Недостижимо при этих условиях",
+    "Not attainable with these scores",
+  ],
+  grade: ["Baho", "Оценка", "Grade"],
+  maximum: [
+    "Eng yuqori mumkin bo‘lgan ball",
+    "Возможный максимум",
+    "Maximum possible score",
+  ],
+  rules: ["Baholar", "Шкала оценок", "Grade thresholds"],
+  pass: ["O‘tdingiz", "Зачёт", "Passed"],
+  fail: ["O‘tish talabi bajarilmadi", "Условия не выполнены", "Not passed"],
+  finished: ["Imtihon yakunlandi", "Экзамен завершён", "Exam completed"],
+  practised: ["Mashq yakunlandi", "Тренировка завершена", "Practice completed"],
+  minFailed: [
+    "Yakuniy imtihonning minimal bali yetmadi.",
+    "Не достигнут минимум за экзамен.",
+    "Minimum exam score not reached.",
+  ],
+  outOf: ["100 balldan", "из 100", "out of 100"],
+  grade2: ["Qoniqarsiz", "Неудовлетворительно", "Unsatisfactory"],
+  grade3: ["Qoniqarli", "Удовлетворительно", "Satisfactory"],
+  grade4: ["Yaxshi", "Хорошо", "Good"],
+  grade5: ["A’lo", "Отлично", "Excellent"],
+  accuracy: ["Aniqlik", "Точность", "Accuracy"],
+  mistakes: [
+    "Xatolar va javobsizlar",
+    "Ошибки и пропуски",
+    "Mistakes and omissions",
+  ],
+  share: ["Natijani ulashish", "Поделиться", "Share result"],
+  download: ["Natijani yuklash", "Скачать результат", "Download result"],
+  topicReview: [
+    "Mavzular bo‘yicha natija",
+    "Итоги по темам",
+    "Results by topic",
+  ],
+  fullscreen: ["To‘liq ekran", "На весь экран", "Full screen"],
+  exitScreen: ["Ekranni kichraytirish", "Свернуть", "Exit full screen"],
+  switched: [
+    "Boshqa oynaga o‘tganingizda ham vaqt davom etadi.",
+    "При смене вкладки таймер продолжает идти.",
+    "The clock keeps running when you switch tabs.",
+  ],
+  setupProfile: [
+    "Profilni sozlang",
+    "Настройте профиль",
+    "Set up your profile",
+  ],
+  welcome: ["Xush kelibsiz!", "Добро пожаловать!", "Welcome!"],
+  optionalEdu: [
+    "Ta’lim ma’lumotlarini keyin ham kiritishingiz mumkin.",
+    "Сведения об учёбе можно добавить позже.",
+    "You can add your education details later.",
+  ],
+  skip: ["Hozircha o‘tkazish", "Пропустить", "Skip for now"],
+  display: ["Ism va familiya", "Имя и фамилия", "Full name"],
+  program: [
+    "Fakultet yoki yo‘nalish",
+    "Факультет или направление",
+    "Faculty or programme",
+  ],
+  year: ["Kurs", "Курс", "Year of study"],
+  notSet: ["Tanlanmagan", "Не выбрано", "Not set"],
+  theme: ["Ko‘rinish", "Оформление", "Appearance"],
+  light: ["Yorug‘", "Светлая", "Light"],
+  dark: ["Tungi", "Тёмная", "Dark"],
+  system: ["Qurilmaga mos", "Системная", "System"],
+  photoUpload: ["Profil rasmi", "Фото профиля", "Profile photo"],
+  resetPhoto: ["Standart rasm", "Вернуть исходное фото", "Use default photo"],
+  removeAccount: ["Hisobni o‘chirish", "Удалить аккаунт", "Delete account"],
+  removeHint: [
+    "Profil, mashqlar va natijalar o‘chadi. Tasdiqlash uchun DELETE deb yozing.",
+    "Профиль, тренировки и результаты будут удалены. Для подтверждения введите DELETE.",
+    "Your profile, attempts and results will be deleted. Type DELETE to confirm.",
+  ],
+  average: ["O‘rtacha ball", "Средний балл", "Average score"],
+  best: ["Eng yuqori ball", "Лучший балл", "Best score"],
+  passRate: ["O‘tish ulushi", "Доля успешных", "Pass rate"],
+  trend: ["Oxirgi 7 imtihon", "Последние 7 экзаменов", "Last 7 exams"],
+  noStats: [
+    "100 ballik imtihon natijalari shu yerda ko‘rinadi.",
+    "Здесь появятся результаты экзаменов по 100-балльной шкале.",
+    "Your scored exams will appear here.",
+  ],
+  examStats: [
+    "Imtihonlar statistikasi",
+    "Статистика экзаменов",
+    "Exam statistics",
+  ],
+  statsHint: [
+    "O‘rtacha ball va o‘tish ulushiga erkin mashqlar kirmaydi.",
+    "Тренировки не влияют на средний балл и долю успешных экзаменов.",
+    "Practice does not affect your exam average or pass rate.",
+  ],
+  allAttempts: ["Yakunlangan sinovlar", "Завершено тестов", "Completed tests"],
+  privacyTitle: ["Maxfiylik siyosati", "Конфиденциальность", "Privacy policy"],
+  terms: ["Foydalanish shartlari", "Условия использования", "Terms of use"],
+  rights: ["Foydalanuvchi huquqlari", "Права пользователя", "User rights"],
+  security: ["Ma’lumotlar xavfsizligi", "Безопасность данных", "Data security"],
+  privacyText: [
+    "Google orqali kirishda ism, email, profil rasmi va hisob identifikatorini olamiz. Profil sozlamalari, test javoblari va natijalar xizmatni ko‘rsatish uchun Neon bazasida saqlanadi. Sayt Cloudflare’da ishlaydi. Kirish seansi uchun cookie, til uchun brauzer xotirasidan foydalaniladi.",
+    "При входе через Google мы получаем имя, адрес почты, фото и идентификатор. Настройки, ответы и результаты хранятся в Neon для работы сервиса. Сайт работает на Cloudflare. Для сеанса используется cookie, для языка — хранилище браузера.",
+    "Google sign-in provides your name, email, picture and account ID. We store preferences, answers and results in Neon to run the service. The site runs on Cloudflare. We use a session cookie and store language in your browser.",
+  ],
+  rightsText: [
+    "Profilingizda ma’lumotlaringiz va natijalaringizni ko‘ring, sozlamalarda ularni yangilang. Talaba hisobini o‘chirish barcha seanslarni tugatadi va faol bazadan profil va test tarixini o‘chiradi. Google hisobingiz saqlanadi.",
+    "В профиле можно посмотреть данные и результаты, а в настройках изменить профиль. При удалении студенческого аккаунта все сеансы завершаются, профиль и история удаляются из рабочей базы. Аккаунт Google сохраняется.",
+    "View your details and results in your profile and edit your profile in settings. Deleting a student account ends all sessions and removes the profile and history from the active database. Your Google account remains intact.",
+  ],
+  securityText: [
+    "Google hisobingiz uchun ikki bosqichli tasdiqlashni yoqing. Umumiy qurilmada ishlagach, hisobdan chiqing. Kirish havolalari, cookie va tasdiqlash kodlarini ulashmang. Shubhali faollikni sezsangiz, Google seanslaringizni tekshiring.",
+    "Включите двухэтапную проверку Google. Выходите из аккаунта на общих устройствах. Не передавайте ссылки входа, cookie и коды. При подозрительной активности проверьте сеансы Google.",
+    "Enable two-step verification on Google and sign out on shared devices. Keep login links, cookies and verification codes private. If you spot unusual activity, review your Google sessions.",
+  ],
+  termsText: [
+    "Shaxsiy hisobingizdan foydalaning. Boshqa foydalanuvchilar ma’lumotlariga kirishga urinmang. Savollarni ruxsatsiz tarqatmang. Ballar kiritgan parametrlaringiz asosida hisoblanadi. Rasmiy talablarni universitetingizdan tekshiring.",
+    "Используйте свой аккаунт. Не пытайтесь получить доступ к чужим данным. Не распространяйте вопросы без разрешения. Баллы зависят от ваших настроек. Уточняйте официальные требования в вузе.",
+    "Use your own account. Do not try to access other users’ data or redistribute questions without permission. Scores depend on your settings. Check official requirements with your university.",
+  ],
+
   title: ["Imtihonga tayyorgarlik", "Подготовка к экзаменам", "Exam practice"],
   language: ["Til", "Язык", "Language"],
   guide: ["Qanday ishlaydi?", "Как это работает?", "How it works"],
@@ -51,20 +219,10 @@ const messages = {
     "Сверьте ответы и прочитайте пояснения.",
     "Review the correct answers and their explanations.",
   ],
-  privacy: [
-    "Maxfiylik va foydalanish",
-    "Конфиденциальность и условия",
-    "Privacy and terms",
-  ],
   policy: [
     "Exam Atmos — imtihonlarga tayyorgarlik platformasi. Mashq natijalari rasmiy imtihon ballari hisoblanmaydi.",
     "Exam Atmos — платформа для подготовки к экзаменам. Результаты тренировок не являются официальными оценками.",
     "Exam Atmos is a practice platform. Practice scores do not count as official exam results.",
-  ],
-  data: [
-    "Profil va mashq tarixi hisobingizda saqlanadi. Ma’lumotlaringizni o‘chirish uchun platforma boshqaruvchisiga murojaat qiling.",
-    "В вашем аккаунте хранятся профиль и история тренировок. Для удаления данных обратитесь к администратору.",
-    "Your profile and practice history are saved in your account. Contact the administrator to delete your data.",
   ],
   guideLogin: [
     "Google hisobingiz orqali kiring.",
@@ -78,9 +236,9 @@ const messages = {
     "Choose your exam type and subject.",
   ],
   guideStart: [
-    "Savollar soni va vaqtni belgilang. Sozlamalarni tekshirib, «Boshlash» tugmasini bosing.",
-    "Укажите количество вопросов и время. Проверьте настройки и нажмите «Начать».",
-    "Set the number of questions and time limit. Review the settings and select Start.",
+    "Imtihon yoki erkin mashqni tanlang. Imtihon uchun joriy ball va taqsimotni kiriting. Savollar soni va vaqtni belgilang, so‘ng «Boshlash»ni bosing.",
+    "Выберите экзамен или тренировку. Для экзамена укажите распределение и баллы за семестр. Затем выберите количество вопросов и время. Проверьте настройки и нажмите «Начать».",
+    "Choose exam or practice. For an exam, set your coursework score and weights. Choose the number of questions and time limit. Review the settings and select Start.",
   ],
   guideFlag: [
     "Qiyin savollarni bayroqcha bilan belgilang. Vaqt tugaguncha ularga qaytishingiz mumkin.",
@@ -347,6 +505,13 @@ const catalog = new Map<string, string[]>([
     ],
   ],
 ]);
+export function languageChosen() {
+  try {
+    return !!localStorage.getItem(storageKey);
+  } catch {
+    return false;
+  }
+}
 export function initialLanguage(): Lang {
   try {
     const value = localStorage.getItem(storageKey);

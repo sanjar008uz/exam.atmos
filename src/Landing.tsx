@@ -1,3 +1,4 @@
+import { Footer } from "./Footer";
 import { useRef } from "react";
 import {
   ArrowRight,
@@ -5,7 +6,6 @@ import {
   CircleHelp,
   Clock3,
   Layers,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { request, failureKey } from "./client";
@@ -51,7 +51,7 @@ const steps = [
 export default function Landing({ local }: { local: boolean }) {
   const { t } = useLanguage();
   const guide = useRef<HTMLDialogElement>(null);
-  const privacy = useRef<HTMLDialogElement>(null);
+
   async function login(role: string) {
     try {
       await request("local/" + role, {});
@@ -122,12 +122,7 @@ export default function Landing({ local }: { local: boolean }) {
           ))}
         </section>
       </main>
-      <footer className="wrap row">
-        <small>© Exam Atmos</small>
-        <button className="quiet" onClick={() => privacy.current?.showModal()}>
-          <ShieldCheck /> {t("privacy")}
-        </button>
-      </footer>
+      <Footer />
       <dialog ref={guide} aria-labelledby="how">
         <div className="row">
           <h2 id="how">{t("guide")}</h2>
@@ -146,20 +141,6 @@ export default function Landing({ local }: { local: boolean }) {
           <li>{t("guideFlag")}</li>
           <li>{t("guideEnd")}</li>
         </ol>
-      </dialog>
-      <dialog ref={privacy} aria-labelledby="privacy">
-        <div className="row">
-          <h2 id="privacy">{t("privacy")}</h2>
-          <button
-            className="quiet"
-            aria-label={t("close")}
-            onClick={() => privacy.current?.close()}
-          >
-            <X />
-          </button>
-        </div>
-        <p>{t("policy")}</p>
-        <p>{t("data")}</p>
       </dialog>
     </div>
   );

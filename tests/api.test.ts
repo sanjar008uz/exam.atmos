@@ -152,6 +152,97 @@ test("Postgres exam lifecycle", async (t) => {
     await call("admin/review", admin, { id, revision: 2, status: "approved" });
     assert.equal((await call("catalog", student)).subjects[0].available, 5);
   });
+  await t.test(
+    "weighted exams keep answers private until submission",
+    async () => {
+      const rules = { currentMax: 60, current: 48.15, minimum: 10, target: 4 };
+      const exam = { ...start, id: crypto.randomUUID(), mode: "exam", rules };
+      for (const change of [
+        { rules: null },
+        { minutes: null },
+        { rules: { ...rules, current: 61 } },
+        { rules: { ...rules, minimum: 41 } },
+        { rules: { ...rules, current: 23.001 } },
+      ])
+        await call("attempts", other, { ...exam, ...change }, 400);
+      await call("attempts", other, exam);
+      await call("attempts", other, exam);
+      await call(
+        "attempts",
+        other,
+        { ...exam, rules: { ...rules, current: 25 } },
+        409,
+      );
+      const p = "attempts/" + exam.id;
+      const a = await call(p, other);
+      assert.equal(a.result, null);
+      assert.ok(!("correct" in a.items[0]));
+      assert.deepEqual(
+        await call(p + "/answers/" + a.items[0].id, other, answer, 200, "PUT"),
+        { seq: 1 },
+      );
+      const finished = await call(p + "/submit", other, {});
+      assert.equal(finished.result.sum, finished.score ? 56.15 : 48.15);
+      assert.equal(finished.result.grade, 2);
+      assert.deepEqual(
+        (await call("history", other))[0].result,
+        finished.result,
+      );
+    },
+  );
+  await t.test(
+    "untimed topic practice gives feedback only for answered items",
+    async () => {
+      const topic = subjects[0].topics[0].topic;
+      const practice = {
+        ...start,
+        id: crypto.randomUUID(),
+        mode: "practice",
+        minutes: null,
+        total: 1,
+        topic,
+      };
+      await call("attempts", other, practice);
+      const p = "attempts/" + practice.id;
+      const a = await call(p, other);
+      assert.equal(a.expires, null);
+      assert.equal(a.items[0].topic, topic);
+      assert.equal(a.items[0].correct, null);
+      const url = p + "/answers/" + a.items[0].id;
+      const feedback = await call(url, other, answer, 200, "PUT");
+      assert.ok(feedback.correct && feedback.explanation);
+      await call(url, other, { ...answer, seq: 2, selected: 2 }, 409, "PUT");
+      assert.equal((await call(p, other)).items[0].correct, feedback.correct);
+      assert.ok((await call(p + "/submit", other, {})).finished);
+      const stats = await call("summary", other);
+      assert.equal(stats.exams, 1);
+      assert.equal(stats.completed, 2);
+      assert.equal(stats.recent[0], stats.average);
+    },
+  );
+  await t.test(
+    "profile isolation, validation and student deletion",
+    async () => {
+      const prefs = {
+        displayName: "Student",
+        year: 1,
+        university: "TUIT",
+        faculty: "Economics",
+        language: "uz",
+        theme: "dark",
+        photo: null,
+      };
+      await call("profile", other, { ...prefs, role: "admin" }, 400, "PUT");
+      await call("profile", other, prefs, 200, "PUT");
+      assert.deepEqual((await call("me", other)).preferences, prefs);
+      assert.equal((await call("me", student)).preferences, null);
+      await call("profile", admin, { confirm: "DELETE" }, 403, "DELETE");
+      await call("profile", other, { confirm: "" }, 400, "DELETE");
+      await call("profile", other, { confirm: "DELETE" }, 200, "DELETE");
+      await call("me", other, undefined, 401);
+      await call("me", student);
+    },
+  );
   await call("auth/logout", student, {});
   await call("me", student, undefined, 401);
 });
