@@ -5,6 +5,79 @@ type Bindings = Config & {
   DATABASE_URL: string;
   LIMIT: { limit: (arg: { key: string }) => Promise<{ success: boolean }> };
 };
+// Neon HTTP errors do not always carry a SQLSTATE. Only publish fixed
+// categories, never the driver message, identifiers or connection parameters.
+function databaseFailure(e: NeonDbError) {
+  switch (e.code) {
+    case "28P01":
+    case "28000":
+      return "DB_AUTH";
+    case "42501":
+      return "DB_PERMISSION";
+    case "3D000":
+      return "DB_DATABASE";
+    case "42P01":
+    case "42703":
+    case "3F000":
+    case "42P10":
+      return "DB_SCHEMA";
+    case "53300":
+    case "53400":
+      return "DB_LIMIT";
+    case "25006":
+      return "DB_READ_ONLY";
+    case "57014":
+      return "DB_TIMEOUT";
+    case "57P03":
+      return "DB_UNAVAILABLE";
+  }
+  if (e.sourceError) return "DB_NETWORK";
+  const msg = e.message;
+  if (
+    /password authentication failed|incorrect password|invalid password|authentication failed for user/i.test(
+      msg,
+    )
+  )
+    return "DB_AUTH";
+  if (/database .*does not exist/i.test(msg)) return "DB_DATABASE";
+  if (/role .*does not exist/i.test(msg)) return "DB_ROLE";
+  if (
+    /channel_binding|unsupported startup parameter|unsupported connection parameter/i.test(
+      msg,
+    )
+  )
+    return "DB_OPTIONS";
+  if (
+    /IP address|IP allow|IP not allowed|not allowed to connect|network access/i.test(
+      msg,
+    )
+  )
+    return "DB_ACCESS";
+  if (
+    /quota|compute time|exceeded the .* limit|too many connections/i.test(msg)
+  )
+    return "DB_LIMIT";
+  if (
+    /endpoint.*(disabled|suspend|inactive)|project.*(disabled|suspend|inactive)/i.test(
+      msg,
+    )
+  )
+    return "DB_UNAVAILABLE";
+  if (/endpoint|hostname|host is not|project not found|SNI/i.test(msg))
+    return "DB_ENDPOINT";
+  if (/connection string|connection parameters|invalid url/i.test(msg))
+    return "DB_URL";
+  if (/timed out|timeout/i.test(msg)) return "DB_TIMEOUT";
+  if (/connect to compute|connection refused|connection closed/i.test(msg))
+    return "DB_CONNECT";
+  if (/^Server error \(HTTP status 429\)/.test(msg)) return "DB_HTTP_LIMIT";
+  if (/^Server error \(HTTP status 5\d\d\)/.test(msg)) return "DB_HTTP_SERVER";
+  if (/^Server error \(HTTP status 4\d\d\)/.test(msg)) return "DB_HTTP_CLIENT";
+  if (e.code?.startsWith("08")) return "DB_CONNECT";
+  if (e.code === "XX000") return "DB_INTERNAL";
+  if (e.code === "42601") return "DB_SYNTAX";
+  return e.code ? "DB_SQL" : "DB_DRIVER";
+}
 const api = app((c) => ({
   // Fixed SQL batches need no persistent socket in the Worker.
   async batch(statements) {
@@ -28,24 +101,16 @@ const api = app((c) => ({
       );
     } catch (e) {
       if (stage === "DB_REQUEST" && e instanceof NeonDbError) {
-        switch (e.code) {
-          case "28P01":
-          case "28000":
-            stage = "DB_AUTH";
-            break;
-          case "42501":
-            stage = "DB_PERMISSION";
-            break;
-          case "42P01":
-          case "3D000":
-            stage = "DB_SCHEMA";
-            break;
-          default:
-            stage = e.sourceError ? "DB_NETWORK" : "DB_QUERY";
-        }
+        stage = databaseFailure(e);
       }
       // Never return raw driver errors, connection strings or SQL parameters.
-      console.error("database_batch_failed", { stage, code: e instanceof NeonDbError && /^[0-9A-Z]{5}$/.test(e.code ?? "") ? e.code : undefined });
+      console.error("database_batch_failed", {
+        stage,
+        code:
+          e instanceof NeonDbError && /^[0-9A-Z]{5}$/.test(e.code ?? "")
+            ? e.code
+            : undefined,
+      });
       if (c.req.path === "/api/me") c.header("X-Exam-Check", stage);
       throw e;
     }

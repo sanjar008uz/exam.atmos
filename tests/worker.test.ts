@@ -79,7 +79,8 @@ test("Worker looks up sessions over Neon HTTPS and rejects unknown sessions", as
     ORIGIN: "https://example.test",
     GOOGLE_CLIENT_ID: "test",
     GOOGLE_CLIENT_SECRET: "test",
-    DATABASE_URL: "psql 'postgresql://test:test@ep-test.example.neon.tech/neondb'",
+    DATABASE_URL:
+      "psql 'postgresql://test:test@ep-test.example.neon.tech/neondb'",
     LIMIT: { limit: async () => ({ success: true }) },
   };
   const fetchMock = t.mock.method(globalThis, "fetch", async () =>
@@ -118,4 +119,48 @@ test("database setup diagnostics never expose a malformed secret", async () => {
   assert.equal(res.status, 500);
   assert.equal(res.headers.get("X-Exam-Check"), "DB_URL");
   assert.deepEqual(await res.json(), { error: 500 });
+});
+
+test("Neon failures expose only fixed categories during session lookup", async (t) => {
+  const env = {
+    ORIGIN: "https://example.test",
+    GOOGLE_CLIENT_ID: "test",
+    GOOGLE_CLIENT_SECRET: "test",
+    DATABASE_URL: "postgresql://test:private@ep-test.example.neon.tech/neondb",
+    LIMIT: { limit: async () => ({ success: true }) },
+  };
+  let response: Response;
+  t.mock.method(globalThis, "fetch", async () => response);
+  const log = t.mock.method(console, "error", () => {});
+  const cases = [
+    [400, "28P01", "secret", "DB_AUTH"],
+    [400, "42501", "secret", "DB_PERMISSION"],
+    [400, "42703", "secret", "DB_SCHEMA"],
+    [
+      400,
+      undefined,
+      "password authentication failed for user secret",
+      "DB_AUTH",
+    ],
+    [400, undefined, "endpoint not found: secret", "DB_ENDPOINT"],
+    [400, undefined, "unknown secret", "DB_DRIVER"],
+    [403, undefined, "secret", "DB_HTTP_CLIENT"],
+    [503, undefined, "secret", "DB_HTTP_SERVER"],
+  ] as const;
+  for (const [status, code, message, expected] of cases) {
+    response = Response.json({ code, message }, { status });
+    const res = await worker.fetch(
+      new Request(env.ORIGIN + "/api/me", {
+        headers: { cookie: "session=invalid-connection-check" },
+      }),
+      env,
+    );
+    assert.equal(res.status, 500);
+    assert.equal(res.headers.get("X-Exam-Check"), expected);
+    assert.deepEqual(await res.json(), { error: 500 });
+    assert.doesNotMatch(
+      JSON.stringify(log.mock.calls.at(-1)?.arguments),
+      /secret|private/,
+    );
+  }
 });
