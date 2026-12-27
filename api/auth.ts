@@ -56,9 +56,15 @@ export async function authenticate(c: C) {
   const token = getCookie(c, "session");
   check(token, 401);
   const digest = await hash(token);
+  // Answer saves and timer requests only need identity and role.
+  // Avoid reading an uploaded profile image on every authenticated call.
+  const columns =
+    c.req.path === "/api/me"
+      ? "u.id,name,email,avatar,role,preferences"
+      : "u.id,role";
   const [[u]] = await c.var.db.batch([
     [
-      "select u.id,name,email,avatar,role,preferences from users u join sessions s on s.student=u.id where token=$1 and expires>now()",
+      `select ${columns} from users u join sessions s on s.student=u.id where token=$1 and expires>now()`,
       digest,
     ],
   ]);
