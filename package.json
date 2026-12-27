@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx local.ts",
-    "build": "tsc && vite build && node --import tsx release.ts",
+    "build": "tsc && vite build",
+    "migrate:004": "node --import tsx release.ts",
     "test": "tsx --test tests/*.test.ts",
     "migrate": "tsx migrate.ts",
     "e2e": "playwright test",
