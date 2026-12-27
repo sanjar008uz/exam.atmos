@@ -31,6 +31,7 @@ export async function login(
 ) {
   const token = random(),
     digest = await hash(token);
+  console.info("auth_login: database_write_started");
   await c.var.db.batch([
     [
       `with profile as (insert into users(provider,sub,name,email,avatar,role) values($1,$2,$3,$4,$5,$6)
@@ -45,6 +46,7 @@ insert into sessions(token,student,expires) select $7,id,now()+interval '7 days'
       digest,
     ],
   ]);
+  console.info("auth_login: database_write_completed");
   setCookie(c, "session", token, cookie(c, 604800));
   return c.redirect("/");
 }
@@ -104,6 +106,7 @@ export async function callback(c: C) {
     403,
   );
   deleteCookie(c, "flow", { path: "/" });
+  console.info("oauth_callback: state_validated");
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     body: new URLSearchParams({
@@ -114,6 +117,7 @@ export async function callback(c: C) {
       grant_type: "authorization_code",
     }),
   });
+  console.info("oauth_callback: token_exchange", { status: res.status });
   check(res.ok, 401);
   const { id_token } = (await res.json()) as { id_token: string };
   const { payload: p } = await jwtVerify(id_token, keys, {
@@ -131,6 +135,7 @@ export async function callback(c: C) {
       typeof p.email === "string",
     401,
   );
+  console.info("oauth_callback: identity_validated");
   return login(
     c,
     "google",
