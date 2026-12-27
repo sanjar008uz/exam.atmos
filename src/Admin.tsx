@@ -1,33 +1,23 @@
 import { useEffect, useState } from "react";
-import { request, type Row } from "./client";
+import { useLanguage, type Key } from "./i18n";
+import { request, failureKey, type Row } from "./client";
 import { MathText } from "./Exam";
-const names: Record<string, string> = {
-  exam_types: "Imtihon turlari",
-  universities: "Universitetlar",
-  faculties: "Fakultetlar",
-  subjects: "Fanlar",
-  sources: "Manbalar",
-  questions: "Savollar",
-  batch: "Import",
-};
-const refs: Record<string, string> = {
+const tabs = [
+  "exam_types",
+  "universities",
+  "faculties",
+  "subjects",
+  "sources",
+  "questions",
+  "batch",
+] as const;
+type Tab = (typeof tabs)[number];
+const refs: Record<string, Tab> = {
   university: "universities",
   kind: "exam_types",
   faculty: "faculties",
   subject: "subjects",
   source: "sources",
-};
-const labels: Record<string, string> = {
-  name: "Nomi",
-  category: "Manba turi",
-  citation: "Bibliografiya yoki URL",
-  topic: "Mavzu",
-  body: "Savol",
-  explanation: "Izoh",
-  locator: "Sahifa yoki bo‘lim",
-  difficulty: "Qiyinlik",
-  options: "Variantlar (har qatorda bitta)",
-  correct: "To‘g‘ri variant raqami (1 dan)",
 };
 const fields: Record<string, string[]> = {
   exam_types: ["name"],
@@ -48,19 +38,20 @@ const fields: Record<string, string[]> = {
   ],
 };
 export default function Admin() {
+  const { t } = useLanguage();
   const [data, set] = useState<Row>(),
-    [tab, open] = useState("questions"),
+    [tab, open] = useState<Tab>("questions"),
     [edit, select] = useState<Row>({}),
-    [error, fail] = useState(""),
+    [error, fail] = useState<Key>(),
     [preview, show] = useState<Row>(),
     [busy, lock] = useState(false);
   async function run(fn: () => Promise<void>) {
     lock(true);
-    fail("");
+    fail(undefined);
     try {
       await fn();
     } catch (e: any) {
-      fail(e.message);
+      fail(failureKey(e));
     } finally {
       lock(false);
     }
@@ -73,7 +64,7 @@ export default function Admin() {
   useEffect(() => {
     void run(load);
   }, []);
-  if (!data) return <p>{error || "Yuklanmoqda…"}</p>;
+  if (!data) return <p>{t(error ?? "loading")}</p>;
   const q = tab === "questions";
   function save(form: HTMLFormElement, commit: boolean) {
     const v: Row = Object.fromEntries(new FormData(form));
@@ -101,12 +92,12 @@ export default function Admin() {
   }
   return (
     <>
-      <h2>Boshqaruv</h2>
+      <h2>{t("manage")}</h2>
       <p>
-        {data.metrics.students} foydalanuvchi · {data.metrics.total} urinish ·{" "}
-        {data.metrics.done} yakunlangan
+        {t("users")} {data.metrics.students} · {t("attempts")}{" "}
+        {data.metrics.total} · {t("completed")} {data.metrics.done}
       </p>
-      {Object.entries(names).map(([k, title]) => (
+      {tabs.map((k) => (
         <button
           key={k}
           className="ghost"
@@ -116,13 +107,13 @@ export default function Admin() {
             open(k);
             select({});
             show(undefined);
-            fail("");
+            fail(undefined);
           }}
         >
-          {title}
+          {t(k)}
         </button>
       ))}
-      <p role="alert">{error}</p>
+      <p role="alert">{error && t(error)}</p>
       <form
         className="card"
         key={tab + edit.id}
@@ -133,19 +124,19 @@ export default function Admin() {
         }}
       >
         <h3>
-          {names[tab]} · {edit.id ? "Tahrirlash" : "Yangi"}
+          {t(tab)} · {edit.id ? t("edit") : t("create")}
         </h3>
         {tab === "batch" ? (
           <>
             <label>
-              Format
+              {t("format")}
               <select name="format">
                 <option>json</option>
                 <option>csv</option>
               </select>
             </label>
             <label>
-              JSON yoki CSV matni (100 qatorgacha)
+              {t("importText")}
               <textarea name="text" required rows={8} />
             </label>
             <small>
@@ -153,7 +144,15 @@ export default function Admin() {
             </small>
             {preview && (
               <>
-                <p>{preview.errors.join(" · ")}</p>
+                <p>
+                  {preview.errors
+                    .map((e: string) =>
+                      e.replace(/\b(badOptions|badSource|badRow)\b/g, (key) =>
+                        t(key as Key),
+                      ),
+                    )
+                    .join(" · ")}
+                </p>
                 <pre>{JSON.stringify(preview.valid, null, 2)}</pre>
               </>
             )}
@@ -162,7 +161,7 @@ export default function Admin() {
           <>
             {fields[tab].map((k) => (
               <label key={k}>
-                {labels[k] || names[refs[k]]}
+                {t(refs[k] ?? (k === "correct" ? "answerIndex" : (k as Key)))}
                 {refs[k] ? (
                   <select name={k} required defaultValue={edit[k]}>
                     {data[refs[k]]
@@ -195,22 +194,22 @@ export default function Admin() {
                 name={q ? "shuffle" : "active"}
                 defaultChecked={q ? edit.shuffle : (edit.active ?? true)}
               />
-              {q ? "Variantlar tartibini aralashtirish xavfsiz" : "Faol"}
+              {q ? t("shuffle") : t("active")}
             </label>
           </>
         )}
         <button disabled={busy}>
           {tab === "batch"
             ? preview && !preview.errors.length
-              ? "Qoralamaga import qilish"
-              : "Tekshirish"
+              ? t("importDraft")
+              : t("check")
             : q
-              ? "Qoralamani saqlash"
-              : "Saqlash"}
+              ? t("saveDraft")
+              : t("save")}
         </button>
         {edit.id && (
           <button type="button" className="ghost" onClick={() => select({})}>
-            Bekor qilish
+            {t("cancel")}
           </button>
         )}
       </form>
@@ -220,7 +219,7 @@ export default function Admin() {
             <>
               <small>
                 {data.subjects.find((s: Row) => s.id === v.subject)?.name} ·{" "}
-                {v.topic} · v{v.revision} · {v.status}
+                {v.topic} · v{v.revision} · {t(v.status)}
               </small>
               <h3>
                 <MathText text={v.body} />
@@ -253,7 +252,7 @@ export default function Admin() {
                         })
                       }
                     >
-                      {["Tasdiqlash", "Qoralama", "Arxivlash"][i]}
+                      {[t("approve"), t("draft"), t("archive")][i]}
                     </button>
                   ),
               )}
@@ -261,7 +260,7 @@ export default function Admin() {
           ) : (
             <>
               <b>
-                {v.name} {v.active ? "" : "(nofaol)"}
+                {v.name} {v.active ? "" : "(" + t("inactive") + ")"}
               </b>
               <small>
                 {v.citation} · {v.id}
@@ -275,7 +274,7 @@ export default function Admin() {
               window.scrollTo(0, 0);
             }}
           >
-            Tahrirlash
+            {t("edit")}
           </button>
         </section>
       ))}

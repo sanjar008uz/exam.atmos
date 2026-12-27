@@ -1,16 +1,24 @@
+import type { Key } from "./i18n";
 export class Failure extends Error {
   constructor(public status: number) {
-    super(
-      status === 429
-        ? "So‘rovlar ko‘p. Biroz kuting."
-        : status === 401
-          ? "Qayta kiring."
-          : status === 409
-            ? "Holat o‘zgardi. Sahifani yangilang."
-            : status >= 500
-              ? "Xizmat vaqtincha ishlamayapti."
-              : "Ma’lumotlarni tekshiring.",
-    );
+    super("HTTP " + status);
+  }
+}
+export function failureKey(e: unknown): Key {
+  if (!(e instanceof Failure)) return "unavailable";
+  switch (e.status) {
+    case 401:
+      return "loginAgain";
+    case 403:
+      return "forbidden";
+    case 404:
+      return "missing";
+    case 409:
+      return "changed";
+    case 429:
+      return "slow";
+    default:
+      return e.status >= 500 ? "unavailable" : "badInput";
   }
 }
 export async function request(

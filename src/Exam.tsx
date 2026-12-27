@@ -1,49 +1,58 @@
 import { useEffect, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { Flag, Timer } from "lucide-react";
-import { request, Failure, type Row } from "./client";
+import {
+  Flag,
+  Timer,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CloudCheck,
+  CircleCheck,
+  RotateCcw,
+} from "lucide-react";
+import { useLanguage, type Key } from "./i18n";
+import { request, Failure, failureKey, type Row } from "./client";
 export function MathText({ text }: { text: string }) {
   return (
     <>
-      {text
-        .split(/\$([^$]+)\$/g)
-        .map((part, i) =>
-          i % 2 ? (
-            <span
-              key={i}
-              dangerouslySetInnerHTML={{
-                __html: katex.renderToString(part, {
-                  trust: false,
-                  throwOnError: false,
-                  maxExpand: 200,
-                  maxSize: 10,
-                  strict: "ignore",
-                }),
-              }}
-            />
-          ) : (
-            <span key={i}>{part}</span>
-          ),
-        )}
+      {text.split(/\$([^$]+)\$/g).map((part, i) =>
+        i % 2 ? (
+          <span
+            key={i}
+            dangerouslySetInnerHTML={{
+              __html: katex.renderToString(part, {
+                trust: false,
+                throwOnError: false,
+                maxExpand: 200,
+                maxSize: 10,
+                strict: "ignore",
+              }),
+            }}
+          />
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
     </>
   );
 }
 const clock = (s: number) =>
   Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 export default function Exam({ id }: { id: string }) {
+  const { t, name, question } = useLanguage();
   const path = "attempts/" + id;
   const [a, set] = useState<Row>(),
     [index, jump] = useState(0),
     [remaining, tick] = useState(0),
-    [status, show] = useState(""),
+    [status, show] = useState<Key>("loading"),
     [busy, wait] = useState(false);
   const pending = useRef(new Map<string, Row>()),
     alive = useRef(true),
     deadline = useRef(0);
-  const saved = "Saqlandi";
+  const saved = "saved";
   function error(e: Failure) {
-    show(e.message + " Sahifani yangilang.");
+    show(failureKey(e));
   }
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout>;
@@ -57,7 +66,7 @@ export default function Exam({ id }: { id: string }) {
       tick(left);
       if (left === 0) {
         deadline.current = 0;
-        show("Vaqt tugadi. Natija tekshirilmoqda…");
+        show("expired");
         void refresh();
       }
     }
@@ -80,7 +89,7 @@ export default function Exam({ id }: { id: string }) {
       } catch (e) {
         if (!alive.current) return;
         if (e instanceof Failure && (e.status >= 500 || e.status === 429)) {
-          show("Aloqa yo‘q. Qayta urinilmoqda…");
+          show("offline");
           retry = setTimeout(refresh, 3000);
         } else error(e as Failure);
       }
@@ -101,45 +110,85 @@ export default function Exam({ id }: { id: string }) {
       window.removeEventListener("beforeunload", warn);
     };
   }, [id]);
-  if (!a) return <p>{status || "Yuklanmoqda…"}</p>;
+  if (!a) return <p>{t(status)}</p>;
   const items: Row[] = a.items,
     item = items[index],
     blank = items.filter((i) => !i.selected).length;
   if (a.finished) {
     const right = a.score / a.points;
+    const percent = Math.round((100 * right) / a.total);
     return (
       <>
-        <h2>{a.name} · Natija</h2>
-        <section className="card">
-          <h1>
-            {a.score} / {a.total * a.points} ·{" "}
-            {Math.round((100 * right) / a.total)}%
-          </h1>
-          <p>
-            To‘g‘ri {right} · Xato {a.total - blank - right} · Javobsiz {blank}{" "}
-            · Vaqt{" "}
-            {clock(
-              Math.floor(
-                (Date.parse(a.finished) - Date.parse(a.started)) / 1000,
-              ),
-            )}
-          </p>
-          <a className="btn" href={"#retry/" + a.subject}>
-            Qayta urinish
-          </a>{" "}
-          <a href="#">Bosh sahifa</a>
+        <h1>
+          {name(a.name)} · {t("result")}
+        </h1>
+        <section className="card results">
+          <div
+            className="ring"
+            style={{
+              background:
+                "conic-gradient(var(--blue) " + percent + "%, var(--light) 0)",
+            }}
+          >
+            <strong>{percent}%</strong>
+          </div>
+          <div>
+            <h2>
+              {a.score} / {a.total * a.points} {t("points")}
+            </h2>
+            <div className="actions stats">
+              <b className="ok">
+                {t("right")} {right}
+              </b>
+              <b className="wrong">
+                {t("wrong")} {a.total - blank - right}
+              </b>
+              <b>
+                {t("blank")} {blank}
+              </b>
+              <b>
+                {t("time")}{" "}
+                {clock(
+                  Math.floor(
+                    (Date.parse(a.finished) - Date.parse(a.started)) / 1000,
+                  ),
+                )}
+              </b>
+            </div>
+            <div className="actions">
+              <a className="btn" href={"#retry/" + a.subject}>
+                <RotateCcw />
+                {t("again")}
+              </a>
+              <a className="ghost btn" href="#">
+                {t("home")}
+              </a>
+            </div>
+          </div>
         </section>
+        <h2>{t("breakdown")}</h2>
         {items.map((v, i) => (
-          <section key={v.id} className="card">
+          <section key={v.id} className="card analysis">
+            <small
+              className={
+                !v.selected ? "" : v.selected === v.correct ? "ok" : "wrong"
+              }
+            >
+              {!v.selected
+                ? t("blank")
+                : v.selected === v.correct
+                  ? t("right")
+                  : t("wrong")}
+            </small>
             <h3>
               {i + 1}. <MathText text={v.body} />
             </h3>
             <p>
-              Sizning javobingiz —{" "}
-              <MathText text={v.options[v.selected - 1] || "Javobsiz"} />
+              {t("mine")} —{" "}
+              <MathText text={v.options[v.selected - 1] || t("blank")} />
             </p>
             <b>
-              To‘g‘ri javob — <MathText text={v.options[v.correct - 1]} />
+              {t("correct")} — <MathText text={v.options[v.correct - 1]} />
             </b>
             <p>
               <MathText text={v.explanation} />
@@ -171,7 +220,7 @@ export default function Exam({ id }: { id: string }) {
         error(e);
         return;
       }
-      show("Saqlanmadi. Qayta urinilmoqda…");
+      show("retrySave");
       setTimeout(() => save(v, Math.min(delay * 2, 5000)), delay);
     }
   }
@@ -179,13 +228,13 @@ export default function Exam({ id }: { id: string }) {
     const v: Row = { ...item, ...change, seq: item.seq + 1 };
     set({ ...a, items: items.map((x) => (x === item ? v : x)) });
     pending.current.set(v.id, v);
-    show("Saqlanmoqda…");
+    show("saving");
     void save(v);
   }
   async function submit() {
     if (
       pending.current.size ||
-      !confirm("Javobsiz savollar: " + blank + ". Yakunlaysizmi?")
+      !confirm(t("blank") + ": " + blank + ". " + t("confirm"))
     )
       return;
     wait(true);
@@ -198,79 +247,117 @@ export default function Exam({ id }: { id: string }) {
       wait(false);
     }
   }
+  const answered = items.length - blank;
+  function navigate(i: number) {
+    jump(i);
+    if (window.matchMedia("(max-width: 800px)").matches) window.scrollTo(0, 0);
+  }
   return (
     <>
-      <div className="row">
-        <h2>{a.name}</h2>
-        <b className="timer">
+      <div className="row exam-title">
+        <h1>{name(a.name)}</h1>
+        <b
+          className={"timer" + (remaining <= 60 ? " urgent" : "")}
+          aria-label={t("remaining") + " " + clock(remaining)}
+        >
           <Timer />
           {clock(remaining)}
         </b>
       </div>
-      <progress value={items.length - blank} max={items.length} />
-      <div className="row">
-        <small>
-          {items.length - blank} / {items.length} javob berildi
-        </small>
-        <span role="status">{status}</span>
+      <div className="workspace practice">
+        <section className="card question">
+          <div className="row">
+            <b className="chip">{question(index + 1)}</b>
+            <button
+              disabled={!remaining || busy}
+              className="quiet flag"
+              aria-pressed={item.flag}
+              onClick={() => change({ flag: !item.flag })}
+            >
+              <Flag /> {item.flag ? t("flagged") : t("flag")}
+            </button>
+          </div>
+          <h2 aria-live="polite">
+            <MathText text={item.body} />
+          </h2>
+          {item.options.map((v: string, i: number) => (
+            <button
+              key={i}
+              disabled={!remaining || busy}
+              aria-pressed={item.selected === i + 1}
+              className="line option"
+              onClick={() => change({ selected: i + 1 })}
+            >
+              <span className="letter">{String.fromCharCode(65 + i)}</span>
+              <span>
+                <MathText text={v} />
+              </span>
+              {item.selected === i + 1 && <Check />}
+            </button>
+          ))}
+          <div className="row moves">
+            <button
+              className="ghost"
+              disabled={!index}
+              onClick={() => navigate(index - 1)}
+            >
+              <ArrowLeft />
+              {t("prev")}
+            </button>
+            <button
+              disabled={index === items.length - 1}
+              onClick={() => navigate(index + 1)}
+            >
+              {t("next")}
+              <ArrowRight />
+            </button>
+          </div>
+        </section>
+        <aside className="card palette">
+          <div className="row">
+            <h2>{t("questions")}</h2>
+            <span role="status" className={status === saved ? "ok" : "notice"}>
+              {status === saved && <CloudCheck />}
+              {t(status)}
+            </span>
+          </div>
+          <progress
+            aria-label={t("answered")}
+            value={answered}
+            max={items.length}
+          />
+          <small>
+            {answered} / {items.length} {t("done")}
+          </small>
+          <div className="numbers">
+            {items.map((v, i) => (
+              <button
+                className={"number " + (v.selected ? "answered" : "")}
+                aria-current={i === index}
+                aria-label={[
+                  question(i + 1),
+                  t(v.selected ? "done" : "blank"),
+                  v.flag ? t("flagged") : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                key={v.id}
+                onClick={() => navigate(i)}
+              >
+                {i + 1}
+                {v.flag && <Flag />}
+              </button>
+            ))}
+          </div>
+          <button
+            className="finish"
+            disabled={!remaining || busy || pending.current.size > 0}
+            onClick={submit}
+          >
+            <CircleCheck /> {t("finish")}
+          </button>
+        </aside>
       </div>
-      <section className="card">
-        <div className="row">
-          <b>{index + 1}-savol</b>
-          <button
-            disabled={!remaining || busy}
-            className="ghost"
-            aria-pressed={item.flag}
-            onClick={() => change({ flag: !item.flag })}
-          >
-            <Flag /> Belgilash
-          </button>
-        </div>
-        <h2>
-          <MathText text={item.body} />
-        </h2>
-        {item.options.map((v: string, i: number) => (
-          <button
-            key={i}
-            disabled={!remaining || busy}
-            aria-pressed={item.selected === i + 1}
-            className="line"
-            onClick={() => change({ selected: i + 1 })}
-          >
-            {String.fromCharCode(65 + i)}. <MathText text={v} />
-          </button>
-        ))}
-        <div className="row">
-          <button disabled={!index} onClick={() => jump(index - 1)}>
-            Oldingi
-          </button>
-          <button
-            disabled={index === items.length - 1}
-            onClick={() => jump(index + 1)}
-          >
-            Keyingi
-          </button>
-        </div>
-      </section>
-      {items.map((v, i) => (
-        <button
-          className={"number " + (v.selected ? "answered" : "")}
-          aria-current={i === index}
-          key={v.id}
-          onClick={() => jump(i)}
-        >
-          {i + 1}
-          {v.flag ? " ⚑" : ""}
-        </button>
-      ))}
-      <p>
-        <button
-          disabled={!remaining || busy || pending.current.size > 0}
-          onClick={submit}
-        >
-          Yakunlash
-        </button>
-      </p>
     </>
   );
 }

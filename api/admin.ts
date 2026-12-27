@@ -66,7 +66,7 @@ const question = z
       v.correct <= v.options.length &&
       new Set(v.options.map((x) => x.normalize().toLowerCase())).size ===
         v.options.length,
-    { message: "Variantlar yoki javob xato" },
+    { message: "badOptions" },
   );
 async function write(
   q: Query,
@@ -197,11 +197,15 @@ export async function batch(c: C) {
               1 +
               ": " +
               v.error.issues
-                .map((e) => e.path.join(".") || e.message)
+                .map(
+                  (e) =>
+                    e.path.join(".") ||
+                    (e.code === "custom" ? "badOptions" : "badRow"),
+                )
                 .join(", "),
           );
         else if (!subjects.has(v.data.subject) || !sources.has(v.data.source))
-          errors.push(i + 1 + ": Fan yoki manba topilmadi");
+          errors.push(i + 1 + ": badSource");
         else valid.push(v.data);
       });
       if (commit && !errors.length) for (const v of valid) await write(q, v);
