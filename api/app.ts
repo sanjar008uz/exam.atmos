@@ -58,9 +58,9 @@ export function app(database: (c: C) => DB, local = false) {
   api.get("/catalog", async (c) =>
     c.json({
       limits: settings(c),
-      subjects: await c.var.db.tx((q) =>
-        q("select * from catalog order by name"),
-      ),
+      subjects: (
+        await c.var.db.batch([["select * from catalog order by name"]])
+      )[0],
     }),
   );
   api.get("/history", exams.history);

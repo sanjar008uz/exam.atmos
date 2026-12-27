@@ -4,7 +4,11 @@ export type Query = (
   s: string,
   ...params: unknown[]
 ) => Promise<Record<string, any>[]>;
-export type DB = { tx: <T>(fn: (query: Query) => Promise<T>) => Promise<T> };
+export type Statement = [sql: string, ...args: unknown[]];
+export type DB = {
+  batch: (statements: Statement[]) => Promise<Record<string, any>[][]>;
+  tx: <T>(fn: (query: Query) => Promise<T>) => Promise<T>;
+};
 export type Config = {
   ORIGIN: string;
   GOOGLE_CLIENT_ID: string;

@@ -1,4 +1,4 @@
-import { Client } from "@neondatabase/serverless";
+import { neon, Client } from "@neondatabase/serverless";
 import { app } from "./app";
 import type { Config } from "./core";
 type Bindings = Config & {
@@ -6,8 +6,22 @@ type Bindings = Config & {
   LIMIT: { limit: (arg: { key: string }) => Promise<{ success: boolean }> };
 };
 const api = app((c) => ({
+  // Fixed SQL batches need no persistent socket in the Worker.
+  async batch(statements) {
+    const sql = neon((c.env as Bindings).DATABASE_URL.trim(), {
+      fetchOptions: { signal: AbortSignal.timeout(12000) },
+    });
+    return sql.transaction(
+      statements.map(([text, ...args]) => sql.query(text, args)),
+    );
+  },
   async tx(fn) {
-    const client = new Client((c.env as Bindings).DATABASE_URL);
+    const client = new Client({
+      connectionString: (c.env as Bindings).DATABASE_URL.trim(),
+      connectionTimeoutMillis: 10000,
+    });
+    client.neonConfig.pipelineConnect = false;
+    client.on("error", () => console.error("Neon connection interrupted"));
     await client.connect();
     try {
       await client.query("begin");

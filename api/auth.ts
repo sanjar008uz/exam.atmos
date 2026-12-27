@@ -31,23 +31,20 @@ export async function login(
 ) {
   const token = random(),
     digest = await hash(token);
-  await c.var.db.tx(async (q) => {
-    const [u] = await q(
-      `insert into users(provider,sub,name,email,avatar,role) values($1,$2,$3,$4,$5,$6)
-on conflict(provider,sub) do update set name=excluded.name,email=excluded.email,avatar=excluded.avatar,updated_at=now() returning id`,
+  await c.var.db.batch([
+    [
+      `with profile as (insert into users(provider,sub,name,email,avatar,role) values($1,$2,$3,$4,$5,$6)
+on conflict(provider,sub) do update set name=excluded.name,email=excluded.email,avatar=excluded.avatar,updated_at=now() returning id)
+insert into sessions(token,student,expires) select $7,id,now()+interval '7 days' from profile`,
       provider,
       sub,
       name,
       email ?? null,
       avatar ?? null,
       role,
-    );
-    await q(
-      "insert into sessions(token,student,expires) values($1,$2,now()+interval '7 days')",
       digest,
-      u.id,
-    );
-  });
+    ],
+  ]);
   setCookie(c, "session", token, cookie(c, 604800));
   return c.redirect("/");
 }
@@ -55,18 +52,18 @@ export async function authenticate(c: C) {
   const token = getCookie(c, "session");
   check(token, 401);
   const digest = await hash(token);
-  const [u] = await c.var.db.tx((q) =>
-    q(
+  const [[u]] = await c.var.db.batch([
+    [
       "select u.id,name,email,avatar,role from users u join sessions s on s.student=u.id where token=$1 and expires>now()",
       digest,
-    ),
-  );
+    ],
+  ]);
   check(u, 401);
   c.set("user", u as C["var"]["user"]);
 }
 export async function logout(c: C) {
   const digest = await hash(getCookie(c, "session")!);
-  await c.var.db.tx((q) => q("delete from sessions where token=$1", digest));
+  await c.var.db.batch([["delete from sessions where token=$1", digest]]);
   deleteCookie(c, "session", { path: "/" });
   return c.json({ ok: true });
 }

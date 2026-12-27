@@ -73,21 +73,26 @@ export async function history(c: C) {
     .min(0)
     .max(100000)
     .parse(c.req.query("page") || 0);
-  return c.json(
-    await c.var.db.tx(async (q) => {
-      const student = c.var.user.id;
-      for (const a of await q(
-        "select id from attempts where student=$1 and finished is null and expires<=clock_timestamp() order by id for update",
-        student,
-      ))
-        await finalize(q, a.id);
-      return q(
-        "select a.*,s.name from attempts a join subjects s on s.id=a.subject where student=$1 order by started desc limit 11 offset $2",
-        student,
-        page * 10,
-      );
-    }),
-  );
+  const student = c.var.user.id;
+  // Lock before grading so the next statement sees all acknowledged answers.
+  const [, , rows] = await c.var.db.batch([
+    [
+      "select id from attempts where student=$1 and finished is null and expires<=transaction_timestamp() order by id for update",
+      student,
+    ],
+    [
+      `update attempts a set finished=expires,
+    score=points*(select count(*) from items i join question_versions v on v.id=i.version where i.attempt=a.id and i.ordering[i.selected]=v.correct)
+    where student=$1 and finished is null and expires<=transaction_timestamp()`,
+      student,
+    ],
+    [
+      "select a.*,s.name from attempts a join subjects s on s.id=a.subject where student=$1 order by started desc limit 11 offset $2",
+      student,
+      page * 10,
+    ],
+  ]);
+  return c.json(rows);
 }
 export async function attempt(c: C) {
   const id = z.uuid().parse(c.req.param("id"));

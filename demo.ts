@@ -11,6 +11,13 @@ export async function demo(path?: string) {
   const pg = new PGlite(path);
   await migrate((s) => pg.exec(s), true);
   const db: DB = {
+    batch: (statements) =>
+      db.tx(async (q) => {
+        const rows = [];
+        for (const [sql, ...args] of statements)
+          rows.push(await q(sql, ...args));
+        return rows;
+      }),
     tx: (fn) =>
       pg.transaction((t) =>
         fn(

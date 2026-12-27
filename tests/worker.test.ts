@@ -73,3 +73,31 @@ test("Worker normalizes production origin consistently without disclosing values
     { error: 503 },
   );
 });
+
+test("Worker looks up sessions over Neon HTTPS and rejects unknown sessions", async (t) => {
+  const env = {
+    ORIGIN: "https://example.test",
+    GOOGLE_CLIENT_ID: "test",
+    GOOGLE_CLIENT_SECRET: "test",
+    DATABASE_URL: "postgresql://test:test@ep-test.example.neon.tech/neondb",
+    LIMIT: { limit: async () => ({ success: true }) },
+  };
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [{ fields: [], rows: [], rowCount: 0, command: "SELECT" }],
+    }),
+  );
+  const req = new Request(env.ORIGIN + "/api/me", {
+    headers: { cookie: "session=invalid-connection-check" },
+  });
+  const response = await worker.fetch(req, env);
+  assert.equal(response.status, 401);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  const [url, init] = fetchMock.mock.calls[0].arguments as unknown as [
+    string,
+    RequestInit,
+  ];
+  assert.match(String(url), /^https:\/\//);
+  assert.match(String(init.body), /join sessions/);
+  assert.doesNotMatch(String(init.body), /invalid-connection-check/);
+});
