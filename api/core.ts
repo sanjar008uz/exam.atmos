@@ -19,7 +19,12 @@ export type Config = {
 };
 export type Env = {
   Bindings: Config;
-  Variables: { db: DB; user: { id: string; role: string } };
+  Variables: {
+    db: DB;
+    user: { id: string; role: string };
+    loginStage?:
+      "GOOGLE_TOKEN" | "GOOGLE_IDENTITY" | "SESSION" | `DB_${string}`;
+  };
 };
 export type C = Context<Env>;
 export function check(

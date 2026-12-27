@@ -17,6 +17,11 @@ export function app(database: (c: C) => DB, local = false) {
             ["23505", "23503", "22P02", "23514"].includes((e as any).code)
           ? 400
           : 500;
+    if (status === 500 && c.req.path === "/api/auth/google/callback") {
+      const check = c.var.loginStage ?? "CALLBACK";
+      console.error("oauth_callback: failed", { check });
+      return c.json({ error: 500, check }, 500);
+    }
     return c.json({ error: status }, status);
   });
   api.use("*", async (c, next) => {

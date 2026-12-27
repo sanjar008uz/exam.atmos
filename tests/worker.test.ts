@@ -164,3 +164,75 @@ test("Neon failures expose only fixed categories during session lookup", async (
     );
   }
 });
+
+test("Google callback labels the original 500 and rejects a replay without the flow cookie", async (t) => {
+  const { generateKeyPair, exportJWK, SignJWT } = await import("jose");
+  const { privateKey, publicKey } = await generateKeyPair("RS256");
+  const jwk = await exportJWK(publicKey);
+  const env = {
+    ORIGIN: "https://example.test",
+    GOOGLE_CLIENT_ID: "client",
+    GOOGLE_CLIENT_SECRET: "private-secret",
+    DATABASE_URL: "postgresql://test:private@ep-test.example.neon.tech/neondb",
+    LIMIT: { limit: async () => ({ success: true }) },
+  };
+  let token: string | undefined;
+  const log = t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request) => {
+    if (String(url).includes("/token")) {
+      if (!token) throw new Error("private-token-error");
+      return Response.json({ id_token: token });
+    }
+    if (String(url).includes("/certs"))
+      return Response.json({ keys: [{ ...jwk, kid: "test" }] });
+    return Response.json(
+      { code: "42501", message: "private-database-error" },
+      { status: 400 },
+    );
+  });
+  for (const check of ["GOOGLE_TOKEN", "DB_PERMISSION"]) {
+    const start = await worker.fetch(
+      new Request(env.ORIGIN + "/api/auth/google/start"),
+      env,
+    );
+    const params = new URL(start.headers.get("location")!).searchParams;
+    const cookie = start.headers.get("set-cookie")!.split(";")[0];
+    if (check === "DB_PERMISSION") {
+      token = await new SignJWT({
+        nonce: params.get("nonce"),
+        email_verified: true,
+        email: "private@example.test",
+      })
+        .setProtectedHeader({ alg: "RS256", kid: "test" })
+        .setIssuer("https://accounts.google.com")
+        .setSubject("example")
+        .setAudience(env.GOOGLE_CLIENT_ID)
+        .setIssuedAt()
+        .setExpirationTime("1m")
+        .sign(privateKey);
+    }
+    const url =
+      env.ORIGIN +
+      "/api/auth/google/callback?code=private-code&state=" +
+      params.get("state");
+    const first = await worker.fetch(
+      new Request(url, { headers: { cookie } }),
+      env,
+    );
+    assert.equal(first.status, 500);
+    assert.deepEqual(await first.json(), { error: 500, check });
+    assert.equal(first.headers.get("cache-control"), "no-store");
+    assert.match(first.headers.get("set-cookie")!, /^flow=;.*Max-Age=0/i);
+    assert.equal(first.headers.getSetCookie().length, 1);
+    const replay = await worker.fetch(new Request(url), env);
+    assert.equal(replay.status, 403);
+    assert.deepEqual(await replay.json(), {
+      error: 403,
+      check: "FLOW_MISSING",
+    });
+  }
+  assert.doesNotMatch(
+    JSON.stringify(log.mock.calls.map((c) => c.arguments)),
+    /private/,
+  );
+});

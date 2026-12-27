@@ -31,6 +31,7 @@ export async function login(
 ) {
   const token = random(),
     digest = await hash(token);
+  if (provider === "google") c.set("loginStage", "DB_WRITE");
   console.info("auth_login: database_write_started");
   await c.var.db.batch([
     [
@@ -46,6 +47,7 @@ insert into sessions(token,student,expires) select $7,id,now()+interval '7 days'
       digest,
     ],
   ]);
+  if (provider === "google") c.set("loginStage", "SESSION");
   console.info("auth_login: database_write_completed");
   setCookie(c, "session", token, cookie(c, 604800));
   return c.redirect("/");
@@ -123,6 +125,7 @@ export async function callback(c: C) {
   if (!code)
     return reject(c.req.query("error") ? "PROVIDER_ERROR" : "CODE_MISSING");
   deleteCookie(c, "flow", { path: "/" });
+  c.set("loginStage", "GOOGLE_TOKEN");
   console.info("oauth_callback: state_validated");
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -137,6 +140,7 @@ export async function callback(c: C) {
   console.info("oauth_callback: token_exchange", { status: res.status });
   check(res.ok, 401);
   const { id_token } = (await res.json()) as { id_token: string };
+  c.set("loginStage", "GOOGLE_IDENTITY");
   const { payload: p } = await jwtVerify(id_token, keys, {
     issuer: ["https://accounts.google.com", "accounts.google.com"],
     audience: c.env.GOOGLE_CLIENT_ID,
@@ -152,6 +156,7 @@ export async function callback(c: C) {
       typeof p.email === "string",
     401,
   );
+  c.set("loginStage", "SESSION");
   console.info("oauth_callback: identity_validated");
   return login(
     c,

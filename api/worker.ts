@@ -82,7 +82,7 @@ const api = app((c) => ({
   // Fixed SQL batches need no persistent socket in the Worker.
   async batch(statements) {
     const url = (c.env as Bindings).DATABASE_URL.trim();
-    let stage = "DB_URL";
+    let stage: `DB_${string}` = "DB_URL";
     try {
       const parsed = new URL(url);
       if (
@@ -111,6 +111,8 @@ const api = app((c) => ({
             ? e.code
             : undefined,
       });
+      if (c.req.path === "/api/auth/google/callback")
+        c.set("loginStage", stage);
       if (c.req.path === "/api/me") c.header("X-Exam-Check", stage);
       throw e;
     }
