@@ -1,0 +1,81 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
+import { ZodError } from "zod";
+import { check, settings, type Env, type C, type DB } from "./core";
+import * as auth from "./auth";
+import * as exams from "./exams";
+import * as admin from "./admin";
+export function app(database: (c: C) => DB, local = false) {
+  const api = new Hono<Env>().basePath("/api");
+  api.onError((e, c) => {
+    const status =
+      e instanceof HTTPException
+        ? e.status
+        : e instanceof ZodError ||
+            e instanceof SyntaxError ||
+            ["23505", "23503", "22P02", "23514"].includes((e as any).code)
+          ? 400
+          : 500;
+    return c.json({ error: status }, status);
+  });
+  api.use("*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    c.header("Referrer-Policy", "no-referrer");
+    if (!["GET", "HEAD"].includes(c.req.method))
+      check(
+        c.req.header("Origin") === c.env.ORIGIN &&
+          c.req.header("Content-Type") === "application/json",
+        403,
+      );
+    c.set("db", database(c));
+    await next();
+  });
+  api.use("*", bodyLimit({ maxSize: 512000 }));
+  api.get("/mode", (c) => c.json({ local }));
+  if (local)
+    api.post("/local/:role", (c) => {
+      const role = c.req.param("role");
+      check(["student", "admin", "other"].includes(role));
+      return auth.login(
+        c,
+        "local",
+        role,
+        "DEMO " + role,
+        undefined,
+        undefined,
+        role === "admin" ? "admin" : "student",
+      );
+    });
+  api.get("/auth/google/start", auth.start);
+  api.get("/auth/google/callback", auth.callback);
+  api.use("*", async (c, next) => {
+    await auth.authenticate(c);
+    await next();
+  });
+  api.post("/auth/logout", auth.logout);
+  api.get("/me", (c) => c.json(c.var.user));
+  api.get("/catalog", async (c) =>
+    c.json({
+      limits: settings(c),
+      subjects: await c.var.db.tx((q) =>
+        q("select * from catalog order by name"),
+      ),
+    }),
+  );
+  api.get("/history", exams.history);
+  api.post("/attempts", exams.create);
+  api.get("/attempts/:id", exams.attempt);
+  api.put("/attempts/:id/answers/:item", exams.attempt);
+  api.post("/attempts/:id/submit", exams.attempt);
+  api.use("/admin/*", async (c, next) => {
+    check(c.var.user.role === "admin", 403);
+    await next();
+  });
+  api.get("/admin/data", admin.overview);
+  api.post("/admin/catalog/:table", admin.catalog);
+  api.post("/admin/question", admin.edit);
+  api.post("/admin/review", admin.review);
+  api.post("/admin/import", admin.batch);
+  return api;
+}
