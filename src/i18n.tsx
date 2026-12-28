@@ -107,10 +107,11 @@ const messages = {
   ],
   contact: ["Bog‘lanish", "Контакты", "Contact"],
   contactText: [
-    "Savol, taklif yoki platformadagi muammo bo‘yicha DATA TEEM jamoasiga Instagram orqali yozing.",
-    "По вопросам, предложениям и проблемам платформы напишите команде DATA TEEM в Instagram.",
-    "For questions, feedback or platform issues, contact the DATA TEEM team on Instagram.",
+    "Exam Atmos bo‘yicha fikr, taklif, savol yoki shikoyatingizni rasmiy emailga yuboring. DATA TEEM jamoasi bilan Instagram orqali ham bog‘lanishingiz mumkin.",
+    "Отправляйте отзывы, предложения, вопросы и жалобы по Exam Atmos на официальный email. Также можно связаться с командой DATA TEEM в Instagram.",
+    "Send feedback, suggestions, questions or complaints about Exam Atmos to our official email. You can also contact the DATA TEEM team on Instagram.",
   ],
+  contactEmail: ["Rasmiy email", "Официальная почта", "Official email"],
   contactInstagram: [
     "Instagram orqali bog‘lanish",
     "Связаться в Instagram",

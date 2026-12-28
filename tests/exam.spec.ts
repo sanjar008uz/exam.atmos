@@ -297,6 +297,24 @@ test("admin dashboard, historical users, translations and responsive layout", as
   }
   await page.getByRole("link", { name: "Contact", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "Contact on Instagram" }),
+    page.getByRole("link", { name: /Contact on Instagram/ }),
   ).toHaveAttribute("href", "https://www.instagram.com/data.teem/");
+  await expect(
+    page.getByRole("link", { name: /Official email/ }),
+  ).toHaveAttribute("href", "mailto:examatmos@gmail.com");
+  for (const [lang, title, label] of [
+    ["uz", "Bog‘lanish", "Rasmiy email"],
+    ["ru", "Контакты", "Официальная почта"],
+    ["en", "Contact", "Official email"],
+  ]) {
+    await page.locator(".language select").selectOption(lang);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: new RegExp(label) }),
+    ).toHaveAttribute("href", "mailto:examatmos@gmail.com");
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  }
 });
