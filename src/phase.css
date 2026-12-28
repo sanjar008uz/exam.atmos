@@ -394,7 +394,10 @@ input[type="checkbox"] {
   background: var(--page);
 }
 [data-dark] .welcome {
-  background: #182d4e;
+  background: #14233a;
+}
+[data-dark] .personal-avatar {
+  color: var(--blue);
 }
 [data-dark] .logo {
   background: white;

@@ -98,13 +98,13 @@ export default function Landing({ local }: { local: boolean }) {
               </a>
             )}
           </div>
-          {/* Pexels, photo 6683580, https://www.pexels.com/photo/6683580/ */}
+          {/* Original generated illustration of a fictional Uzbek library study scene. */}
           <img
             className="exam-photo"
-            src="/exam-room.webp"
+            src="/library-study.webp"
             alt={t("photo")}
             width="1280"
-            height="853"
+            height="960"
             fetchPriority="high"
           />
         </section>

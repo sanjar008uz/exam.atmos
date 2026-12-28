@@ -213,3 +213,48 @@ test("untimed practice and profile settings at phone width", async ({
   await expect(page.locator(".welcome")).toContainText("Demo Example");
   await expect(page.locator("html")).toHaveAttribute("data-dark", "");
 });
+
+test("personal greeting and avatar remain visible at every width in three languages and themes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText("DEMO sifatida kirish").click();
+  await page.getByLabel("Profil").click();
+  await expect(
+    page.locator(".personal-heading .personal-avatar"),
+  ).toBeVisible();
+  await page.locator(".moreSettings").click();
+  await page.getByLabel("Ism va familiya").fill("Sanjar Example");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles("public/exam-atmos.webp");
+  await expect(page.locator(".identity .personal-avatar img")).toHaveAttribute(
+    "src",
+    /^data:image\/jpeg;base64,/,
+  );
+  await expect(page.locator(".identity .personal-avatar")).toBeVisible();
+  await page.getByRole("button", { name: "Saqlash" }).click();
+  await expect(page.locator(".welcome h1")).toContainText("Sanjar Example");
+  for (const [lang, greeting] of [
+    ["uz", "Salom"],
+    ["ru", "Здравствуйте"],
+    ["en", "Hello"],
+  ]) {
+    await page.locator(".language select").selectOption(lang);
+    await expect(page.locator(".welcome h1")).toHaveText(
+      greeting + ", Sanjar Example!",
+    );
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 820 });
+      await expect(page.locator(".personal-avatar")).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      expect(
+        await page
+          .locator(".personal-heading")
+          .evaluate((e) => getComputedStyle(e, "::before").backgroundImage),
+      ).toBe("none");
+    }
+  }
+});

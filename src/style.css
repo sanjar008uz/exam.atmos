@@ -388,28 +388,41 @@ dialog li::marker {
   max-width: 1100px;
 }
 .welcome {
-  padding: 36px 5%;
-  border-radius: 24px;
-  background: linear-gradient(110deg, #e3edff, #f1f6ff);
-  position: relative;
-  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.2vw, 22px);
+  padding: 24px 28px;
+  border-radius: 22px;
+  background: white;
+  border: 1px solid var(--border);
   margin-bottom: 24px;
-  overflow: hidden;
-}
-.welcome:before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: 42%;
-  background: url("/exam-room.webp") center 48% / cover;
-  mask-image: linear-gradient(90deg, transparent, #000 52%);
 }
 .welcome h1 {
-  font-size: clamp(23px, 2.7vw, 33px);
+  font-size: clamp(23px, 2.7vw, 30px);
+  margin: 0;
+  line-height: 1.25;
 }
-.welcome > * {
-  max-width: 65%;
+.personal-heading-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.personal-avatar {
+  width: clamp(52px, 7vw, 64px);
+  aspect-ratio: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  color: #0954e3;
+  background: var(--light);
+  font-size: 21px;
+  font-weight: 800;
+}
+.personal-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .welcome p {
   margin: 7px 0 0;
@@ -851,7 +864,7 @@ progress::-moz-progress-bar {
     padding-top: 20px;
   }
   .welcome {
-    padding: 24px 5%;
+    padding: 18px;
     margin-bottom: 16px;
   }
   .features {
@@ -1001,13 +1014,16 @@ progress::-moz-progress-bar {
   .identity small {
     font-size: 13px;
   }
+  .identity {
+    min-width: 0;
+  }
   .identity img,
   .identity .tile {
-    display: none;
+    flex: none;
   }
-  .welcome:before {
-    width: 40%;
-    background-position: 66% center;
+  .identity img {
+    width: 52px;
+    height: 52px;
   }
   h2,
   .setup h3,

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, UserRound, Settings2, Trash2 } from "lucide-react";
+import { ArrowLeft, Settings2, Trash2 } from "lucide-react";
 import { LanguagePicker, useLanguage, type Key } from "./i18n";
 import { request, go, failureKey, type Row } from "./client";
 import { Logo } from "./Landing";
 import { Footer } from "./Footer";
+import Avatar from "./Avatar";
 
 export function Overview() {
   const { t, lang } = useLanguage();
@@ -173,21 +174,12 @@ export function Account({
             }}
           >
             <div className="identity">
-              {p.photo || user.avatar ? (
-                <img
-                  src={p.photo || user.avatar}
-                  alt=""
-                  width="68"
-                  height="68"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <span className="tile">
-                  <UserRound />
-                </span>
-              )}
+              <Avatar
+                src={p.photo || user.avatar}
+                name={p.displayName || user.name}
+              />
               <div>
-                <b>{user.name}</b>
+                <b>{p.displayName || user.name}</b>
                 <small>{user.email}</small>
               </div>
             </div>

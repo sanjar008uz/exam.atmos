@@ -193,9 +193,9 @@ const messages = {
     "Test yourself before exam day. Practise managing your time and use the answer explanations to learn from your mistakes.",
   ],
   photo: [
-    "Talabalar auditoriyada imtihon topshirmoqda",
-    "Студенты сдают экзамен в аудитории",
-    "Students sitting an exam in a classroom",
+    "Kutubxonada birga imtihonga tayyorlanayotgan talabalar (illyustratsiya)",
+    "Студенты готовятся к экзамену в библиотеке (иллюстрация)",
+    "Students preparing for an exam in a library (illustration)",
   ],
   signIn: ["Google orqali kirish", "Войти через Google", "Sign in with Google"],
   demo: ["DEMO sifatida kirish", "Войти в деморежим", "Try student demo"],

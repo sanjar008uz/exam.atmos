@@ -28,6 +28,7 @@ import {
   type Key,
 } from "./i18n";
 import Setup from "./Setup";
+import Avatar from "./Avatar";
 import { Account, Overview } from "./Account";
 import { Footer, Info, information } from "./Footer";
 
@@ -100,49 +101,23 @@ function Dashboard({
   ];
   return (
     <>
-      <section className="welcome">
-        {profile ? (
-          <div className="identity">
-            {user.preferences?.photo || user.avatar ? (
-              <img
-                width="56"
-                height="56"
-                alt=""
-                src={user.preferences?.photo || user.avatar}
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="tile">
-                <UserRound />
-              </span>
-            )}
-            <div>
-              <h1>{user.preferences?.displayName || user.name}</h1>
-              <small>{user.email}</small>
-              <small>
-                {[
-                  user.preferences?.university,
-                  user.preferences?.faculty,
-                  user.preferences?.year
-                    ? t("year") + " " + user.preferences.year
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
-              <a className="moreSettings" href="#settings">
-                {t("setupProfile")} →
-              </a>
-            </div>
-          </div>
-        ) : (
-          <>
-            <h1>
-              {t("hello")}, {user.preferences?.displayName || user.name}!
-            </h1>
+      <section className="welcome personal-heading">
+        <Avatar
+          src={user.preferences?.photo || user.avatar}
+          name={user.preferences?.displayName || user.name}
+        />
+        <div className="personal-heading-text">
+          <h1>
+            {t("hello")}, {user.preferences?.displayName || user.name}!
+          </h1>
+          {profile ? (
+            <a className="moreSettings" href="#settings">
+              {t("setupProfile")} →
+            </a>
+          ) : (
             <p>{n ? t("continueSetup") : t("choose")}</p>
-          </>
-        )}
+          )}
+        </div>
       </section>
       {profile && <Overview />}
       <div className={profile ? "profile" : "workspace"}>
