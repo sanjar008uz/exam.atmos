@@ -14,7 +14,12 @@ import { LanguagePicker, useLanguage } from "./i18n";
 export function Logo() {
   return (
     <a className="logo" aria-label="Exam Atmos" href="#">
-      <img src="/exam-atmos.webp" alt="Exam Atmos" width="120" height="120" />
+      <img
+        src="/exam-atmos-logo-v22.webp"
+        alt="Exam Atmos"
+        width="640"
+        height="523"
+      />
     </a>
   );
 }

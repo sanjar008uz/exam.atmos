@@ -105,6 +105,14 @@ test("responsive public page in all languages and persisted choice", async ({
       "alt",
       "Exam Atmos",
     );
+    await expect(page.locator(".logo img")).toHaveAttribute(
+      "src",
+      "/exam-atmos-logo-v22.webp",
+    );
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+      "href",
+      "/exam-atmos-icon-v22.png",
+    );
 
     await page.evaluate(async () => {
       await document.fonts.ready;
