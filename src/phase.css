@@ -453,3 +453,28 @@ input[type="checkbox"] {
 [data-dark] .passed {
   color: #5ee1b1;
 }
+
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+}
+.footer-brand small {
+  font-size: 11px;
+}
+.footer-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.footer-social svg {
+  width: 15px;
+  height: 15px;
+}
+
+.footer-brand small,
+.footer-social {
+  color: #d9e5ff;
+}

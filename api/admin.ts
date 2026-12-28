@@ -12,23 +12,26 @@ const schemas = {
   sources: base.extend({ category: label, citation: long }),
 };
 export async function overview(c: C) {
-  return c.json(
-    await c.var.db.tx(async (q) => {
-      const result: Record<string, unknown> = {};
-      for (const table of Object.keys(schemas))
-        result[table] = await q("select * from " + table + " order by name");
-      result.questions =
-        await q(`select q.id,q.status,q.subject,q.revision,v.topic,v.body,v.options,v.correct,v.explanation,v.source,v.locator,v.difficulty,v.shuffle
-from questions q join question_versions v on q.id=v.question and q.revision=v.revision order by q.created_at desc`);
-      result.metrics = (
-        await q(
-          "select count(*) total,count(finished) done,count(distinct student) students from attempts",
-        )
-      )[0];
-      return result;
-    }),
-  );
+  const tables = Object.keys(schemas);
+  const rows = await c.var.db.batch([
+    ...tables.map((table): [string] => [
+      "select * from " + table + " order by name",
+    ]),
+    [
+      `select q.id,q.status,q.subject,q.revision,v.topic,v.body,v.options,v.correct,v.explanation,v.source,v.locator,v.difficulty,v.shuffle
+       from questions q join question_versions v on q.id=v.question and q.revision=v.revision order by q.created_at desc`,
+    ],
+    [
+      "select count(*) total,count(finished) done,count(distinct student) students from attempts",
+    ],
+  ]);
+  return c.json({
+    ...Object.fromEntries(tables.map((table, i) => [table, rows[i]])),
+    questions: rows[tables.length],
+    metrics: rows[tables.length + 1][0],
+  });
 }
+
 export async function catalog(c: C) {
   const table = z
     .enum(["exam_types", "universities", "faculties", "subjects", "sources"])

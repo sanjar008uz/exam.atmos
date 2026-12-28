@@ -47,6 +47,9 @@ test("admin can preview malformed import without committing", async ({
   await page.goto("/");
   await page.getByText("Demo admin").click();
   await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Kontent boshqaruvi", exact: true })
+    .click();
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await page.locator("textarea[name=text]").fill("[{}]");
   await page.getByText("Tekshirish", { exact: true }).click();
@@ -96,7 +99,7 @@ test("responsive public page in all languages and persisted choice", async ({
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     await expect(page.locator(".signin")).toHaveText(label);
     await expect(page.locator("body")).not.toContainText(
-      /TATU|DATA TEEM|Sessiya imtihonlari/i,
+      /TATU|Sessiya imtihonlari/i,
     );
     await expect(page.locator(".logo img")).toHaveAttribute(
       "alt",
@@ -257,4 +260,43 @@ test("personal greeting and avatar remain visible at every width in three langua
       ).toBe("none");
     }
   }
+});
+
+test("admin dashboard, historical users, translations and responsive layout", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByText("Demo admin").click();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page.locator(".admin-kpis")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Foydalanuvchilar", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Barcha foydalanuvchilar" }),
+  ).toBeVisible();
+  await expect(page.locator(".admin-table")).toContainText("DEMO admin");
+  await page
+    .getByRole("textbox", { name: "Qidirish" })
+    .fill("nonexistent-12345");
+  await page.getByRole("button", { name: "Qidirish", exact: true }).click();
+  await expect(page.getByText("Ma’lumot topilmadi.")).toBeVisible();
+  await page.locator(".language select").selectOption("en");
+  await expect(page.getByRole("heading", { name: "All users" })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Exams & practice", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "All tests" })).toBeVisible();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.locator(".admin-kpis")).toBeVisible();
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Contact on Instagram" }),
+  ).toHaveAttribute("href", "https://www.instagram.com/data.teem/");
 });

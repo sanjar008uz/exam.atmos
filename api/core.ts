@@ -13,6 +13,8 @@ export type Config = {
   ORIGIN: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
+  // Server-only bootstrap for the owner; never embedded in the web bundle.
+  ADMIN_EMAIL?: string;
   MAX_COUNT?: string;
   MAX_MINUTES?: string;
   POINTS?: string;

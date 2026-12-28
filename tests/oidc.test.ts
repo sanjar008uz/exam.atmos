@@ -14,7 +14,7 @@ test("OIDC redirect, PKCE, signature, nonce and returning profile with simulated
   };
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const jwk = await exportJWK(publicKey);
-  async function flow(invalid = false) {
+  async function flow(invalid = false, adminEmail?: string, verified = true) {
     const start = await api.request("/api/auth/google/start", {}, env);
     const query = new URL(start.headers.get("location")!).searchParams;
     const cookie = start.headers.get("set-cookie")!.split(";")[0];
@@ -22,7 +22,7 @@ test("OIDC redirect, PKCE, signature, nonce and returning profile with simulated
     assert(query.get("code_challenge"));
     const token = await new SignJWT({
       nonce: invalid ? "invalid" : query.get("nonce"),
-      email_verified: true,
+      email_verified: verified,
       email: "test@example.test",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test" })
@@ -39,15 +39,46 @@ test("OIDC redirect, PKCE, signature, nonce and returning profile with simulated
     const res = await api.request(
       "/api/auth/google/callback?code=test&state=" + query.get("state"),
       { headers: { cookie } },
-      env,
+      { ...env, ADMIN_EMAIL: adminEmail },
     );
-    assert.equal(res.status, invalid ? 401 : 302);
+    assert.equal(res.status, invalid || !verified ? 401 : 302);
   }
   const real = globalThis.fetch;
   try {
     await flow(true);
     await flow();
+    const [original] = await db.tx((q) =>
+      q("select id,role from users where provider='google'"),
+    );
+    assert.equal(original.role, "student");
+    await flow(false, "someone-else@example.test");
+    assert.equal(
+      (
+        await db.tx((q) => q("select role from users where id=$1", original.id))
+      )[0].role,
+      "student",
+    );
+    await flow(false, "test@example.test", false);
+    assert.equal(
+      (
+        await db.tx((q) => q("select role from users where id=$1", original.id))
+      )[0].role,
+      "student",
+    );
+    await flow(false, "test@example.test");
+    assert.equal(
+      (
+        await db.tx((q) => q("select role from users where id=$1", original.id))
+      )[0].role,
+      "admin",
+    );
     await flow();
+    assert.equal(
+      (
+        await db.tx((q) => q("select role from users where id=$1", original.id))
+      )[0].role,
+      "admin",
+    );
   } finally {
     globalThis.fetch = real;
   }

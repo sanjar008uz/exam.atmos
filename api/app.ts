@@ -7,6 +7,7 @@ import * as auth from "./auth";
 import * as exams from "./exams";
 import * as profile from "./profile";
 import * as admin from "./admin";
+import * as analytics from "./analytics";
 export function app(database: (c: C) => DB, local = false) {
   const api = new Hono<Env>().basePath("/api");
   api.onError((e, c) => {
@@ -85,6 +86,9 @@ export function app(database: (c: C) => DB, local = false) {
     check(c.var.user.role === "admin", 403);
     await next();
   });
+  api.get("/admin/analytics", analytics.analytics);
+  api.get("/admin/users", analytics.users);
+  api.get("/admin/attempts", analytics.attempts);
   api.get("/admin/data", admin.overview);
   api.post("/admin/catalog/:table", admin.catalog);
   api.post("/admin/question", admin.edit);

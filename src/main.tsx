@@ -38,7 +38,7 @@ import "./style.css";
 import "./phase.css";
 const hasLanguage = languageChosen();
 const Exam = lazy(() => import("./Exam"));
-const Admin = lazy(() => import("./Admin"));
+const Admin = lazy(() => import("./AdminPanel"));
 const icons = new Map([
   ["Amaliy matematika", Calculator],
   ["Dinshunoslik", Globe],

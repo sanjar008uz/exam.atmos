@@ -37,7 +37,7 @@ const fields: Record<string, string[]> = {
     "difficulty",
   ],
 };
-export default function Admin() {
+export default function ContentManager() {
   const { t } = useLanguage();
   const [data, set] = useState<Row>(),
     [tab, open] = useState<Tab>("questions"),
@@ -92,11 +92,7 @@ export default function Admin() {
   }
   return (
     <>
-      <h2>{t("manage")}</h2>
-      <p>
-        {t("users")} {data.metrics.students} · {t("attempts")}{" "}
-        {data.metrics.total} · {t("completed")} {data.metrics.done}
-      </p>
+      <h2>{t("contentManager")}</h2>
       {tabs.map((k) => (
         <button
           key={k}

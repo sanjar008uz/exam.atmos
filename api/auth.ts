@@ -36,7 +36,7 @@ export async function login(
   await c.var.db.batch([
     [
       `with profile as (insert into users(provider,sub,name,email,avatar,role) values($1,$2,$3,$4,$5,$6)
-on conflict(provider,sub) do update set name=excluded.name,email=excluded.email,avatar=excluded.avatar,updated_at=now() returning id)
+on conflict(provider,sub) do update set name=excluded.name,email=excluded.email,avatar=excluded.avatar,role=case when excluded.role='admin' then 'admin' else users.role end,updated_at=now() returning id)
 insert into sessions(token,student,expires) select $7,id,now()+interval '7 days' from profile`,
       provider,
       sub,
@@ -164,6 +164,11 @@ export async function callback(c: C) {
   );
   c.set("loginStage", "SESSION");
   console.info("oauth_callback: identity_validated");
+  // Only the verified, signed Google identity can trigger the server-configured
+  // owner bootstrap. An existing account keeps its UUID, preferences and attempts.
+  const owner = c.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const role =
+    owner && p.email.trim().toLowerCase() === owner ? "admin" : "student";
   return login(
     c,
     "google",
@@ -174,5 +179,6 @@ export async function callback(c: C) {
       p.picture.startsWith("https://lh3.googleusercontent.com/")
       ? p.picture
       : undefined,
+    role,
   );
 }
