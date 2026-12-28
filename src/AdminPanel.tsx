@@ -12,7 +12,6 @@ import {
   LayoutDashboard,
   RefreshCw,
   Search,
-  ShieldCheck,
   TrendingUp,
   UserRound,
   Users,
@@ -36,9 +35,13 @@ export default function AdminPanel() {
     <div className="admin-shell">
       <aside className="admin-sidebar card">
         <div className="admin-brand">
-          <span className="tile">
-            <ShieldCheck />
-          </span>
+          <img
+            className="admin-brand-logo"
+            src="/exam-atmos-round-v23.webp"
+            alt=""
+            width="44"
+            height="44"
+          />
           <div>
             <b>Exam Atmos</b>
             <small>{t("adminPanel")}</small>

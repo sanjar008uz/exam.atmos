@@ -31,12 +31,13 @@ export default function Score({ a, time }: { a: Row; time: string }) {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, 1080, 1080);
     const logo = new Image();
-    logo.src = "/exam-atmos.webp";
+    logo.src = "/exam-atmos-round-v23.webp";
     await logo.decode();
-    ctx.drawImage(logo, 410, 20, 260, 260);
+    ctx.drawImage(logo, 440, 18, 200, 200);
     ctx.textAlign = "center";
     ctx.fillStyle = "#12274a";
     ctx.font = "bold 46px sans-serif";
+    ctx.fillText("Exam Atmos", 540, 266, 980);
     ctx.fillText(name(a.name), 540, 327, 980);
     for (const [c, percent] of [
       ["#e5eeff", 100],

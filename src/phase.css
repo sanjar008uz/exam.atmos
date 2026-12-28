@@ -399,10 +399,6 @@ input[type="checkbox"] {
 [data-dark] .personal-avatar {
   color: var(--blue);
 }
-[data-dark] .logo {
-  background: white;
-  border-radius: 14px;
-}
 [data-dark]
   :is(
     button:not(.quiet, .ghost, .line, .number),

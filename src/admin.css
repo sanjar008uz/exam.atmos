@@ -17,6 +17,14 @@
   line-height: 1.2;
   padding: 4px 0 20px;
 }
+.admin-brand-logo {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: contain;
+}
 .admin-brand small {
   font-size: 12px;
   margin-top: 5px;

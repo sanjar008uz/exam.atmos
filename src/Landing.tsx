@@ -15,10 +15,10 @@ export function Logo() {
   return (
     <a className="logo" aria-label="Exam Atmos" href="#">
       <img
-        src="/exam-atmos-logo-v22.webp"
+        src="/exam-atmos-round-v23.webp"
         alt="Exam Atmos"
-        width="640"
-        height="523"
+        width="512"
+        height="512"
       />
     </a>
   );

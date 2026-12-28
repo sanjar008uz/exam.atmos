@@ -107,11 +107,11 @@ test("responsive public page in all languages and persisted choice", async ({
     );
     await expect(page.locator(".logo img")).toHaveAttribute(
       "src",
-      "/exam-atmos-logo-v22.webp",
+      "/exam-atmos-round-v23.webp",
     );
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
       "href",
-      "/exam-atmos-icon-v22.png",
+      "/exam-atmos-favicon-v23.png",
     );
 
     await page.evaluate(async () => {
@@ -123,6 +123,9 @@ test("responsive public page in all languages and persisted choice", async ({
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      const logo = await page.locator(".logo img").boundingBox();
+      expect(Math.abs(logo!.width - logo!.height)).toBeLessThan(1);
+      await expect(page.locator(".logo img")).toHaveCSS("border-radius", "50%");
       const pic = await page.locator(".exam-photo").boundingBox();
       const text = await page.locator(".intro").boundingBox();
       if (width > 800) expect(pic!.x).toBeGreaterThan(text!.x + text!.width);
@@ -238,7 +241,7 @@ test("personal greeting and avatar remain visible at every width in three langua
   await page.getByLabel("Ism va familiya").fill("Sanjar Example");
   await page
     .locator("input[type=file]")
-    .setInputFiles("public/exam-atmos.webp");
+    .setInputFiles("public/exam-atmos-round-v23.webp");
   await expect(page.locator(".identity .personal-avatar img")).toHaveAttribute(
     "src",
     /^data:image\/jpeg;base64,/,
