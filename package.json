@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx local.ts",
     "build": "tsc && vite build",
+    "migrate:005": "node --import tsx release.ts",
     "migrate:004": "node --import tsx release.ts",
     "test": "tsx --test tests/*.test.ts",
     "migrate": "tsx migrate.ts",

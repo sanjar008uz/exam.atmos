@@ -68,3 +68,7 @@ Monitor aggregate Worker 429/5xx, latency and CPU, Neon storage, compute and con
 Before migrations, use a restricted libpq service profile and `pg_dump -Fc -f backup.dump service=exam` outside the checkout on encrypted storage. Test `pg_restore --exit-on-error --no-owner -d service=restore backup.dump` into an empty isolated database. Clear restored sessions, verify migrations, counts and representative scores, then switch the connection only after approval. Rotate backups per retention policy and confirm provider restore windows.
 
 Before public use, publish the owner's verified support channel and privacy notice. For deletion requests verify the authenticated account, revoke sessions, remove items then attempts then the student within a transaction. Resolve reviewer references separately for staff, record completion without sensitive content and apply backup expiry. No real student data should be collected until these processes and legal requirements are approved.
+
+## v2.3 — Personal accounts
+
+Google sign-in remains available. Personal accounts use a unique, case-insensitive login and bcrypt password hashes. Recovery uses a one-time recovery code (store it offline); email-based recovery is not available without a configured mail service. Existing users and exam data are not migrated or replaced. Before deploying, apply `npm run migrate:005` with `MIGRATION_DATABASE_URL` set securely; the migration is idempotent. The Cloudflare `AUTH_LIMIT` binding limits authentication requests.

@@ -447,7 +447,7 @@ function Records({ type }: { type: "users" | "attempts" }) {
                               </span>
                               <div>
                                 <b>{r.name}</b>
-                                <small>{r.email ?? "—"}</small>
+                                <small>{r.email ?? r.login ?? "—"}</small>
                                 {r.university && <small>{r.university}</small>}
                               </div>
                             </div>

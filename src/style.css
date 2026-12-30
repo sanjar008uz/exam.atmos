@@ -290,7 +290,7 @@ nav a:hover {
   text-wrap: pretty;
 }
 .signin,
-.intro button:not(.ghost) {
+.intro .actions > button:not(.ghost) {
   padding: 10px 21px 10px 11px;
   font-size: 17px;
   gap: 13px;
@@ -308,7 +308,7 @@ nav a:hover {
   border-radius: 10px;
   padding: 7px;
 }
-.intro button:not(.ghost) {
+.intro .actions > button:not(.ghost) {
   padding-inline: 20px;
 }
 .features {
@@ -990,10 +990,10 @@ progress::-moz-progress-bar {
   .intro .actions {
     gap: 4px;
   }
-  .intro button:not(.ghost) {
+  .intro .actions > button:not(.ghost) {
     min-height: 48px;
   }
-  .intro button.ghost {
+  .intro .actions > button.ghost {
     background: transparent;
   }
   footer.row {

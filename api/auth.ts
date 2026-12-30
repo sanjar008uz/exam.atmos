@@ -60,7 +60,7 @@ export async function authenticate(c: C) {
   // Avoid reading an uploaded profile image on every authenticated call.
   const columns =
     c.req.path === "/api/me"
-      ? "u.id,name,email,avatar,role,preferences"
+      ? "u.id,name,email,avatar,role,preferences,case when u.provider='password' then u.sub end as login"
       : "u.id,role";
   const [[u]] = await c.var.db.batch([
     [

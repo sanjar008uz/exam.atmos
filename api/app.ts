@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
 import { check, settings, type Env, type C, type DB } from "./core";
 import * as auth from "./auth";
+import * as passwordAuth from "./password";
 import * as exams from "./exams";
 import * as profile from "./profile";
 import * as admin from "./admin";
@@ -54,6 +55,9 @@ export function app(database: (c: C) => DB, local = false) {
         role === "admin" ? "admin" : "student",
       );
     });
+  api.post("/auth/register", passwordAuth.register);
+  api.post("/auth/login", passwordAuth.signIn);
+  api.post("/auth/recover", passwordAuth.recover);
   api.get("/auth/google/start", auth.start);
   api.get("/auth/google/callback", auth.callback);
   api.use("*", async (c, next) => {

@@ -180,7 +180,7 @@ export function Account({
               />
               <div>
                 <b>{p.displayName || user.name}</b>
-                <small>{user.email}</small>
+                <small>{user.email ?? user.login}</small>
               </div>
             </div>
             <div className="inputs">

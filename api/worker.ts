@@ -3,6 +3,7 @@ import { app } from "./app";
 import type { Config } from "./core";
 type Bindings = Config & {
   DATABASE_URL: string;
+  AUTH_LIMIT?: { limit: (arg: { key: string }) => Promise<{ success: boolean }> };
   LIMIT: { limit: (arg: { key: string }) => Promise<{ success: boolean }> };
 };
 // Neon HTTP errors do not always carry a SQLSTATE. Only publish fixed
@@ -150,6 +151,11 @@ export default {
       ).success
     )
       return new Response(null, { status: 429 });
+    if (req.method === "POST" && /^\/api\/auth\/(register|login|recover)\/?$/.test(new URL(req.url).pathname)) {
+      if (!env.AUTH_LIMIT) return Response.json({ error: 503 }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      if (!(await env.AUTH_LIMIT.limit({ key: req.headers.get("CF-Connecting-IP") || "unknown" })).success)
+        return Response.json({ error: 429 }, { status: 429, headers: { "Cache-Control": "no-store" } });
+    }
     // Reject preview hosts and incomplete production settings before opening a session.
     const url = new URL(req.url);
     const origin = env.ORIGIN?.trim().replace(/\/$/, "");

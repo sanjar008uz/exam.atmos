@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { migrate } from "./migrate";
 import type { DB } from "./api/core";
 import { app } from "./api/app";
@@ -8,7 +9,7 @@ export const config = {
   GOOGLE_CLIENT_SECRET: "",
 };
 export async function demo(path?: string) {
-  const pg = new PGlite(path);
+  const pg = new PGlite({ dataDir: path, extensions: { pgcrypto } });
   await migrate((s) => pg.exec(s), true);
   const db: DB = {
     batch: (statements) =>

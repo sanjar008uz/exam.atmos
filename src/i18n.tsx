@@ -13,6 +13,38 @@ const index = { uz: 0, ru: 1, en: 2 };
 const storageKey = "exam-atmos-language";
 
 const messages = {
+  personalCabinet: ["Shaxsiy kabinet", "Личный кабинет", "Personal account"],
+  passwordLogin: ["Kirish", "Войти", "Sign in"],
+  createAccount: ["Akkaunt yaratish", "Создать аккаунт", "Create account"],
+  passwordWelcome: ["Xush kelibsiz!", "Добро пожаловать!", "Welcome!"],
+  passwordLoginHint: ["Login va parolingizni kiriting.", "Введите логин и пароль.", "Enter your username and password."],
+  registerHint: ["Shaxsiy kabinetingiz uchun ma’lumotlarni kiriting.", "Введите данные для личного кабинета.", "Enter your account details."],
+  fullName: ["Ism va familiya", "Имя и фамилия", "Full name"],
+  username: ["Login", "Логин", "Username"],
+  usernameHint: ["3–32 ta lotin harfi, raqam yoki pastki chiziq.", "3–32 латинские буквы, цифры или подчёркивания.", "3–32 Latin letters, digits or underscores."],
+  passwordLabel: ["Parol", "Пароль", "Password"],
+  newPassword: ["Yangi parol", "Новый пароль", "New password"],
+  confirmPassword: ["Parolni tasdiqlash", "Подтвердите пароль", "Confirm password"],
+  passwordHint: ["Kamida 6 belgi. 12 yoki undan ko‘p belgi tavsiya etiladi.", "Не менее 6 символов. Рекомендуется 12 и более.", "At least 6 characters. 12 or more recommended."],
+  passwordMismatch: ["Parollar bir xil bo‘lishi kerak.", "Пароли должны совпадать.", "Passwords must match."],
+  credentialsInvalid: ["Login yoki parol noto‘g‘ri. Ko‘p urinishdan keyin bir daqiqa kuting.", "Неверный логин или пароль. После нескольких попыток подождите минуту.", "Incorrect username or password. After several attempts, wait one minute."],
+  loginTaken: ["Bu login band. Boshqasini tanlang.", "Этот логин занят. Выберите другой.", "This username is taken. Choose another."],
+  registrationInvalid: ["Ma’lumotlarni tekshiring. Oddiy, keng tarqalgan parollardan foydalanmang.", "Проверьте данные. Не используйте распространённые пароли.", "Check your details. Avoid common passwords."],
+  forgotCredentials: ["Login yoki parolni unutdingizmi?", "Забыли логин или пароль?", "Forgot username or password?"],
+  resetPassword: ["Akkauntni tiklash", "Восстановить аккаунт", "Recover account"],
+  recoverHint: ["Saqlangan tiklash kodingiz va yangi parolingizni kiriting. Kod bo‘lmasa, hozircha avtomatik tiklash imkoni yo‘q.", "Введите сохранённый код восстановления и новый пароль. Без кода автоматическое восстановление пока недоступно.", "Enter your saved recovery code and new password. Automatic recovery is unavailable without the code."],
+  recoveryCode: ["Tiklash kodi", "Код восстановления", "Recovery code"],
+  recoveryInvalid: ["Tiklash kodi noto‘g‘ri yoki ishlatilgan.", "Код восстановления неверен или уже использован.", "Recovery code is invalid or has already been used."],
+  saveRecovery: ["Tiklash kodini saqlang", "Сохраните код восстановления", "Save your recovery code"],
+  saveRecoveryHint: ["Bu maxfiy kod faqat hozir ko‘rsatiladi. Uni xavfsiz joyda saqlang. Login yoki parolni unutganda kerak bo‘ladi. Hech kimga yubormang.", "Этот секретный код показывается только сейчас. Храните его в безопасном месте. Он нужен для восстановления аккаунта. Никому не передавайте.", "This secret code is shown only now. Store it securely. You will need it to recover your account. Never share it."],
+  copyCode: ["Kodni nusxalash", "Скопировать код", "Copy code"],
+  codeCopied: ["Nusxalandi", "Скопировано", "Copied"],
+  codeSaved: ["Login va tiklash kodini xavfsiz saqladim.", "Я сохранил(а) логин и код в безопасном месте.", "I saved my username and recovery code securely."],
+  continueCabinet: ["Kabinetga o‘tish", "Перейти в кабинет", "Continue to account"],
+  showPassword: ["Parolni ko‘rsatish", "Показать пароль", "Show password"],
+  hidePassword: ["Parolni yashirish", "Скрыть пароль", "Hide password"],
+  registerTerms: ["Akkaunt yaratish orqali foydalanish shartlari va maxfiylik siyosatiga rozilik bildirasiz.", "Создавая аккаунт, вы соглашаетесь с условиями использования и политикой конфиденциальности.", "By creating an account, you agree to the terms and privacy policy."],
+
   adminPanel: ["Admin panel", "Панель администратора", "Admin panel"],
   adminOverview: ["Umumiy statistika", "Общая статистика", "Overview"],
   adminExams: [
@@ -281,9 +313,9 @@ const messages = {
   rights: ["Foydalanuvchi huquqlari", "Права пользователя", "User rights"],
   security: ["Ma’lumotlar xavfsizligi", "Безопасность данных", "Data security"],
   privacyText: [
-    "Google orqali kirishda ism, email, profil rasmi va hisob identifikatorini olamiz. Profil sozlamalari, test javoblari va natijalar xizmatni ko‘rsatish uchun Neon bazasida saqlanadi. Sayt Cloudflare’da ishlaydi. Kirish seansi uchun cookie, til uchun brauzer xotirasidan foydalaniladi.",
-    "При входе через Google мы получаем имя, адрес почты, фото и идентификатор. Настройки, ответы и результаты хранятся в Neon для работы сервиса. Сайт работает на Cloudflare. Для сеанса используется cookie, для языка — хранилище браузера.",
-    "Google sign-in provides your name, email, picture and account ID. We store preferences, answers and results in Neon to run the service. The site runs on Cloudflare. We use a session cookie and store language in your browser.",
+    "Google orqali kirishda ism, email, profil rasmi va hisob identifikatorini olamiz. Shaxsiy kabinet uchun ism, login, parol va tiklash kodining xeshlari saqlanadi. Profil sozlamalari, test javoblari va natijalar xizmatni ko‘rsatish uchun Neon bazasida saqlanadi. Sayt Cloudflare’da ishlaydi. Kirish seansi uchun cookie, til uchun brauzer xotirasidan foydalaniladi.",
+    "При входе через Google мы получаем имя, адрес почты, фото и идентификатор. Для личного кабинета сохраняются имя, логин, хеши пароля и кода восстановления. Настройки, ответы и результаты хранятся в Neon для работы сервиса. Сайт работает на Cloudflare. Для сеанса используется cookie, для языка — хранилище браузера.",
+    "Google sign-in provides your name, email, picture and account ID. Personal accounts store your name, username, password hash and recovery code hash. We store preferences, answers and results in Neon to run the service. The site runs on Cloudflare. We use a session cookie and store language in your browser.",
   ],
   rightsText: [
     "Profilingizda ma’lumotlaringiz va natijalaringizni ko‘ring, sozlamalarda ularni yangilang. Talaba hisobini o‘chirish barcha seanslarni tugatadi va faol bazadan profil va test tarixini o‘chiradi. Google hisobingiz saqlanadi.",
@@ -291,9 +323,9 @@ const messages = {
     "View your details and results in your profile and edit your profile in settings. Deleting a student account ends all sessions and removes the profile and history from the active database. Your Google account remains intact.",
   ],
   securityText: [
-    "Google hisobingiz uchun ikki bosqichli tasdiqlashni yoqing. Umumiy qurilmada ishlagach, hisobdan chiqing. Kirish havolalari, cookie va tasdiqlash kodlarini ulashmang. Shubhali faollikni sezsangiz, Google seanslaringizni tekshiring.",
-    "Включите двухэтапную проверку Google. Выходите из аккаунта на общих устройствах. Не передавайте ссылки входа, cookie и коды. При подозрительной активности проверьте сеансы Google.",
-    "Enable two-step verification on Google and sign out on shared devices. Keep login links, cookies and verification codes private. If you spot unusual activity, review your Google sessions.",
+    "Google hisobingiz uchun ikki bosqichli tasdiqlashni yoqing. Shaxsiy kabinet parolini va tiklash kodini xavfsiz saqlang. Umumiy qurilmada ishlagach, hisobdan chiqing. Kirish havolalari, cookie va tasdiqlash kodlarini ulashmang. Shubhali faollikni sezsangiz, Google seanslaringizni tekshiring.",
+    "Включите двухэтапную проверку Google. Храните пароль личного кабинета и код восстановления в безопасности. Выходите из аккаунта на общих устройствах. Не передавайте ссылки входа, cookie и коды. При подозрительной активности проверьте сеансы Google.",
+    "Enable two-step verification on Google. Keep your local password and recovery code secure, and sign out on shared devices. Keep login links, cookies and verification codes private. If you spot unusual activity, review your Google sessions.",
   ],
   termsText: [
     "Shaxsiy hisobingizdan foydalaning. Boshqa foydalanuvchilar ma’lumotlariga kirishga urinmang. Savollarni ruxsatsiz tarqatmang. Ballar kiritgan parametrlaringiz asosida hisoblanadi. Rasmiy talablarni universitetingizdan tekshiring.",
@@ -345,9 +377,9 @@ const messages = {
     "Exam Atmos is a practice platform. Practice scores do not count as official exam results.",
   ],
   guideLogin: [
-    "Google hisobingiz orqali kiring.",
-    "Войдите через аккаунт Google.",
-    "Sign in with your Google account.",
+    "Google orqali yoki shaxsiy kabinetingizga kiring.",
+    "Войдите через Google или в личный кабинет.",
+    "Sign in with Google or your personal account.",
   ],
   guideDemo: ["Demo hisobga kiring.", "Войдите в деморежим.", "Open the demo."],
   guideChoose: [

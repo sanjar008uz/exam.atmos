@@ -58,12 +58,13 @@ export async function users(c: C) {
   const { page, search } = paging.parse(c.req.query());
   const filter = `where ($1='' or strpos(lower(u.name),lower($1))>0
     or strpos(lower(coalesce(u.email,'')),lower($1))>0
+    or (u.provider='password' and strpos(u.sub,lower($1))>0)
     or strpos(lower(coalesce(u.preferences->>'displayName','')),lower($1))>0)`;
   const [[total], rows] = await c.var.db.batch([
     [`select count(*)::int total from users u ${filter}`, search],
     [
       `select u.id,coalesce(nullif(u.preferences->>'displayName',''),u.name) name,
-       u.email,u.role,u.created_at,u.preferences->>'university' university,
+       u.email,case when u.provider='password' then u.sub end as login,u.role,u.created_at,u.preferences->>'university' university,
        a.attempts,a.completed,a.last_exam
        from users u left join lateral (
          select count(*)::int attempts,count(finished)::int completed,max(started) last_exam

@@ -1,4 +1,6 @@
 import { Footer } from "./Footer";
+import { PasswordDialog } from "./PasswordDialog";
+import "./password.css";
 import { useRef } from "react";
 import {
   ArrowRight,
@@ -98,9 +100,12 @@ export default function Landing({ local }: { local: boolean }) {
                 </button>
               </div>
             ) : (
-              <a className="btn signin" href="/api/auth/google/start">
-                <GoogleIcon /> {t("signIn")} <ArrowRight />
-              </a>
+              <div className="landing-auth-actions">
+                <a className="btn signin" href="/api/auth/google/start">
+                  <GoogleIcon /> {t("signIn")} <ArrowRight />
+                </a>
+                <PasswordDialog />
+              </div>
             )}
           </div>
           {/* Original generated illustration of a fictional Uzbek library study scene. */}

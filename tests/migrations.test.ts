@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { migrate } from "../migrate";
 test("schema installation leaves all application tables empty until explicit catalog seed", async (t) => {
-  const pg = new PGlite();
+  const pg = new PGlite({ extensions: { pgcrypto } });
   t.after(() => pg.close());
   const exec = (sql: string) => pg.exec(sql);
   await migrate(exec);
@@ -11,7 +12,7 @@ test("schema installation leaves all application tables empty until explicit cat
   const tables = await pg.query<{ tablename: string }>(
     "select tablename from pg_tables where schemaname='public' and tablename <> 'migrations'",
   );
-  assert.equal(tables.rows.length, 11);
+  assert.equal(tables.rows.length, 12);
   for (const { tablename } of tables.rows) {
     assert.equal(
       (await pg.query("select 1 from " + tablename)).rows.length,
@@ -30,7 +31,7 @@ test("schema installation leaves all application tables empty until explicit cat
 import { readFileSync } from "node:fs";
 import { upgradeSQL } from "../release";
 test("production upgrade preserves old timed attempts and supports redeployment", async (t) => {
-  const pg = new PGlite();
+  const pg = new PGlite({ extensions: { pgcrypto } });
   t.after(() => pg.close());
   await pg.exec("create table migrations(version text primary key)");
   for (const f of ["001", "002", "003"])
