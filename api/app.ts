@@ -30,6 +30,7 @@ export function app(database: (c: C) => DB, local = false) {
   api.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
     c.header("Referrer-Policy", "no-referrer");
+    c.header("X-Robots-Tag", "noindex, nofollow");
     if (!["GET", "HEAD"].includes(c.req.method))
       check(
         c.req.header("Origin") === c.env.ORIGIN &&

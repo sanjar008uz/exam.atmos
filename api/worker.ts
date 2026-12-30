@@ -3,6 +3,9 @@ import { app } from "./app";
 import type { Config } from "./core";
 type Bindings = Config & {
   DATABASE_URL: string;
+  ASSETS?: { fetch: (request: Request) => Promise<Response> };
+  SECONDARY_ORIGIN?: string;
+  REDIRECT_SECONDARY_HOME?: string;
   AUTH_LIMIT?: { limit: (arg: { key: string }) => Promise<{ success: boolean }> };
   LIMIT: { limit: (arg: { key: string }) => Promise<{ success: boolean }> };
 };
@@ -141,8 +144,35 @@ const api = app((c) => ({
     }
   },
 }));
+// Only exact, explicitly configured HTTPS origins are accepted. Never trust
+// Origin, Host or X-Forwarded-Host headers to select an OAuth callback.
+function configuredOrigin(value?: string) {
+  const candidate = value?.trim().replace(/\/$/, "");
+  if (!candidate) return undefined;
+  try {
+    const parsed = new URL(candidate);
+    return parsed.protocol === "https:" && parsed.origin === candidate
+      ? candidate : undefined;
+  } catch { return undefined; }
+}
 export default {
   async fetch(req: Request, env: Bindings) {
+    const url = new URL(req.url);
+    const primary = configuredOrigin(env.ORIGIN);
+    const secondary = configuredOrigin(env.SECONDARY_ORIGIN);
+    const origin = url.origin === primary || url.origin === secondary
+      ? url.origin : undefined;
+    // Route only home-page navigation to the canonical host after verification.
+    // Do not redirect API requests, OAuth callbacks or POSTs between hosts.
+    if (url.pathname === "/" && ["GET", "HEAD"].includes(req.method)) {
+      if (!primary || !origin) return new Response(null, { status: 404 });
+      if (secondary && url.origin === secondary && secondary !== primary && env.REDIRECT_SECONDARY_HOME === "true") {
+        return new Response(null, { status: 302, headers: { Location: primary + "/", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+      }
+      if (env.ASSETS) return env.ASSETS.fetch(req);
+      return new Response(null, { status: 503 });
+    }
+
     if (
       !(
         await env.LIMIT.limit({
@@ -157,10 +187,8 @@ export default {
         return Response.json({ error: 429 }, { status: 429, headers: { "Cache-Control": "no-store" } });
     }
     // Reject preview hosts and incomplete production settings before opening a session.
-    const url = new URL(req.url);
-    const origin = env.ORIGIN?.trim().replace(/\/$/, "");
     const issues: string[] = [];
-    if (url.protocol !== "https:" || url.origin !== origin)
+    if (!primary || !origin)
       issues.push("ORIGIN");
     for (const key of [
       "GOOGLE_CLIENT_ID",
@@ -182,6 +210,6 @@ export default {
     const uri =
       raw.match(/^(?:psql\s+)?(['"])(postgres(?:ql)?:\/\/[^\s'"]+)\1$/)?.[2] ??
       raw;
-    return api.fetch(req, { ...env, ORIGIN: origin, DATABASE_URL: uri });
+    return api.fetch(req, { ...env, ORIGIN: origin!, DATABASE_URL: uri });
   },
 };
