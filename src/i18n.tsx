@@ -512,6 +512,23 @@ const messages = {
     "Review your settings",
   ],
   back: ["Orqaga", "Назад", "Back"],
+  searchUniversity: [
+    "OTM nomini qidiring",
+    "Поиск университета",
+    "Search universities",
+  ],
+  searchFaculty: [
+    "Fakultet nomini qidiring",
+    "Поиск факультета",
+    "Search faculties",
+  ],
+  searchSubject: ["Fan nomini qidiring", "Поиск предмета", "Search subjects"],
+  clearCatalogSearch: ["Qidiruvni tozalash", "Очистить поиск", "Clear search"],
+  catalogNoMatches: [
+    "Mos natija topilmadi. Boshqa so‘z bilan qidiring.",
+    "Ничего не найдено. Попробуйте другой запрос.",
+    "No matches found. Try another search.",
+  ],
   comingSoon: ["Tez kunda", "Скоро", "Coming soon"],
   noSubjects: [
     "Faol fanlar yo‘q.",

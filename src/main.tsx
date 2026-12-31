@@ -18,6 +18,8 @@ import {
   UserRound,
   ChevronRight,
   BookOpen,
+  Search,
+  X,
 } from "lucide-react";
 import { request, Failure, failureKey, type Row } from "./client";
 import {
@@ -28,6 +30,7 @@ import {
   type Key,
 } from "./i18n";
 import Setup from "./Setup";
+import { searchCatalog } from "./catalogSearch";
 import Avatar from "./Avatar";
 import { Account, Overview } from "./Account";
 import { Footer, Info, information } from "./Footer";
@@ -65,6 +68,7 @@ function Dashboard({
     [error, fail] = useState<Key>();
   const [choices, choose] = useState<string[]>([]),
     [review, confirm] = useState(false),
+    [search, setSearch] = useState(""),
     [busy, wait] = useState(false);
 
   useEffect(() => {
@@ -72,7 +76,10 @@ function Dashboard({
       .then(([catalog, history]) => {
         set({ ...catalog, history });
         const s = catalog.subjects.find((s: Row) => s.id === retry);
-        if (s) choose([s.kind, s.university, s.faculty, s.name]);
+        if (s) {
+          choose([s.kind, s.university, s.faculty, s.name]);
+          setSearch("");
+        }
       })
       .catch((e) => fail(failureKey(e)));
   }, [page, retry]);
@@ -103,6 +110,13 @@ function Dashboard({
           : n === 3
             ? [...new Set<string>(list.map((s) => s.name))]
             : [];
+  const searchable = n >= 1 && n <= 3 && options.length > 0;
+  const searchLabel = t(
+    n === 1 ? "searchUniversity" : n === 2 ? "searchFaculty" : "searchSubject",
+  );
+  const visibleOptions = searchable
+    ? searchCatalog(options, search, name)
+    : options;
   const ready = (v: string) =>
     list.some((s) => s[keys[n]] === v && Number(s.available) > 0);
   const Icon = [ClipboardList, Landmark, GraduationCap, BookOpen][n];
@@ -164,6 +178,7 @@ function Dashboard({
                     if (review) confirm(false);
                     else {
                       choose(choices.slice(0, -1));
+                      setSearch("");
                     }
                   }}
                 >
@@ -176,15 +191,44 @@ function Dashboard({
                 {choices.map((v) => name(v).split(" — ")[0]).join(" / ")}
               </small>
             )}
+            {searchable && (
+              <div className="catalog-search">
+                <Search aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label={searchLabel}
+                  placeholder={searchLabel}
+                  value={search}
+                  maxLength={120}
+                  autoComplete="off"
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    className="quiet search-clear"
+                    aria-label={t("clearCatalogSearch")}
+                    onClick={() => setSearch("")}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
             {n < 4 && !options.length ? (
               <p>{t("noSubjects")}</p>
+            ) : n < 4 && !visibleOptions.length ? (
+              <p role="status">{t("catalogNoMatches")}</p>
             ) : n < 4 ? (
-              options.map((v) => (
+              visibleOptions.map((v) => (
                 <button
                   className={n === 3 ? "line subject" : "line"}
                   key={v}
                   disabled={n > 0 && !ready(v)}
-                  onClick={() => choose([...choices, v])}
+                  onClick={() => {
+                    choose([...choices, v]);
+                    setSearch("");
+                  }}
                 >
                   <span className="tile">
                     {n === 3 ? <SubjectIcon name={v} /> : <Icon />}

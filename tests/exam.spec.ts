@@ -329,3 +329,33 @@ test("admin dashboard, historical users, translations and responsive layout", as
     ).toBeLessThanOrEqual(320);
   }
 });
+
+test("search filters universities, faculties and subjects and clears between steps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 820 });
+  await page.goto("/");
+  await page.getByText("DEMO sifatida kirish").click();
+  await page.getByRole("button", { name: "Sessiya imtihoni" }).click();
+  const box = page.getByRole("searchbox");
+  await expect(box).toHaveAccessibleName("OTM nomini qidiring");
+  await box.fill("notfoundzzzz");
+  await expect(page.getByRole("status")).toContainText("Mos natija topilmadi");
+  await page.getByRole("button", { name: "Qidiruvni tozalash" }).click();
+  await box.fill("TATU");
+  await page.locator("button.line").filter({ hasText: "TATU" }).click();
+  await expect(box).toHaveAccessibleName("Fakultet nomini qidiring");
+  await expect(box).toHaveValue("");
+  await box.fill("iqtsodiyot");
+  await page.locator("button.line").filter({ hasText: "AKT sohasi" }).click();
+  await expect(box).toHaveAccessibleName("Fan nomini qidiring");
+  await expect(box).toHaveValue("");
+  await box.fill("matmatika");
+  await expect(page.locator("button.line")).toHaveCount(1);
+  await expect(page.locator("button.line")).toContainText("Amaliy matematika");
+  await page.getByRole("button", { name: "Orqaga" }).click();
+  await expect(box).toHaveValue("");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
+});
