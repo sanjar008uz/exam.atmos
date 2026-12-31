@@ -243,6 +243,116 @@ test("Postgres exam lifecycle", async (t) => {
       await call("me", student);
     },
   );
+  await t.test(
+    "shared bank and institution links preserve question and attempt identities",
+    async () => {
+      const before = await call("admin/data", admin);
+      const bank = before.subjects.find(
+        (r: any) => r.name === "Amaliy matematika",
+      );
+      const faculty = before.faculties.find(
+        (r: any) => r.name === "AKT sohasi Iqtisodiyot va Menejment",
+      );
+      const { id: uni } = await call("admin/catalog/universities", admin, {
+        name: "New university",
+        active: true,
+      });
+      let directory = await call("catalog", student);
+      assert.ok(directory.universities.some((r: any) => r.id === uni));
+      assert.ok(
+        !directory.subjects.some((r: any) => r.university === "New university"),
+      );
+      await call(
+        "admin/definitions/subjects",
+        student,
+        { names: ["Unauthorized"] },
+        403,
+      );
+      assert.equal(
+        (
+          await call("admin/definitions/subjects", admin, {
+            names: [
+              " amaliy matematika ",
+              "Another subject",
+              "another subject",
+            ],
+          })
+        ).added,
+        1,
+      );
+      assert.equal(
+        (
+          await call("admin/definitions/faculties", admin, {
+            names: [" AKT SOHASI IQTISODIYOT VA MENEJMENT "],
+          })
+        ).added,
+        0,
+      );
+      const { id: f } = await call("admin/link/faculty_links", admin, {
+        definition: faculty.id,
+        university: uni,
+        active: true,
+      });
+      const link = {
+        definition: bank.id,
+        faculty: f,
+        kind: before.exam_types[0].id,
+        active: true,
+      };
+      const { id: offering } = await call(
+        "admin/link/subject_links",
+        admin,
+        link,
+      );
+      assert.equal(
+        (await call("admin/link/subject_links", admin, link)).id,
+        offering,
+      );
+      assert.notEqual(offering, bank.id);
+      directory = await call("catalog", student);
+      const shared = directory.subjects.find((r: any) => r.id === offering);
+      assert.equal(shared.bank, bank.id);
+      assert.equal(shared.available, 5);
+      assert.deepEqual(
+        shared.topics,
+        directory.subjects.find((r: any) => r.id === bank.id).topics,
+      );
+      const exam = { ...start, id: crypto.randomUUID(), subject: offering };
+      await call("attempts", student, exam);
+      const p = "attempts/" + exam.id;
+      const generated = await call(p, student);
+      assert.equal(generated.items.length, 5);
+      assert.deepEqual(
+        new Set(generated.items.map((r: any) => r.body)),
+        new Set(
+          (await call("admin/data", admin)).questions
+            .filter((r: any) => r.status === "approved")
+            .map((r: any) => r.body),
+        ),
+      );
+      await call("admin/link/subject_links", admin, {
+        id: offering,
+        active: false,
+      });
+      assert.ok(
+        !(await call("catalog", student)).subjects.some(
+          (r: any) => r.id === offering,
+        ),
+      );
+      await call(
+        "attempts",
+        student,
+        { ...exam, id: crypto.randomUUID() },
+        400,
+      );
+      assert.deepEqual((await call(p, student)).items, generated.items);
+      assert.equal(
+        (await call("admin/data", admin)).questions.length,
+        before.questions.length,
+      );
+      assert.deepEqual((await call(path, student)).items, result.items);
+    },
+  );
   await call("auth/logout", student, {});
   await call("me", student, undefined, 401);
 });

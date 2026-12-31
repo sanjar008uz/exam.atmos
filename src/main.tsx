@@ -90,6 +90,21 @@ function Dashboard({
       choices.every((v, i) => s[keys[i]] === v),
     ),
     subject = list[0];
+  // The public directory is independent of the available question banks.
+  const options: string[] =
+    n === 0
+      ? data.examTypes.map((r: Row) => r.name)
+      : n === 1
+        ? data.universities.map((r: Row) => r.name)
+        : n === 2
+          ? data.faculties
+              .filter((r: Row) => r.university === choices[1])
+              .map((r: Row) => r.name)
+          : n === 3
+            ? [...new Set<string>(list.map((s) => s.name))]
+            : [];
+  const ready = (v: string) =>
+    list.some((s) => s[keys[n]] === v && Number(s.available) > 0);
   const Icon = [ClipboardList, Landmark, GraduationCap, BookOpen][n];
   const max = subject && Math.min(subject.available, data.limits.count);
   const labels = [
@@ -161,25 +176,30 @@ function Dashboard({
                 {choices.map((v) => name(v).split(" — ")[0]).join(" / ")}
               </small>
             )}
-            {!list.length ? (
+            {n < 4 && !options.length ? (
               <p>{t("noSubjects")}</p>
             ) : n < 4 ? (
-              [...new Set<string>(list.map((s) => s[keys[n]]))].map((v) => (
+              options.map((v) => (
                 <button
                   className={n === 3 ? "line subject" : "line"}
                   key={v}
+                  disabled={n > 0 && !ready(v)}
                   onClick={() => choose([...choices, v])}
                 >
                   <span className="tile">
                     {n === 3 ? <SubjectIcon name={v} /> : <Icon />}
                   </span>
                   <span>{name(v)}</span>
-                  {n === 3 && (
-                    <small>
-                      {questionCount(
-                        Number(list.find((s) => s.name === v)?.available),
-                      )}
-                    </small>
+                  {n > 0 && !ready(v) ? (
+                    <small>{t("comingSoon")}</small>
+                  ) : (
+                    n === 3 && (
+                      <small>
+                        {questionCount(
+                          Number(list.find((s) => s.name === v)?.available),
+                        )}
+                      </small>
+                    )
                   )}
                   <ChevronRight />
                 </button>

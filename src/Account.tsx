@@ -107,10 +107,10 @@ export function Account({
     [busy, wait] = useState(false),
     [error, fail] = useState<Key>(),
     [confirm, ask] = useState("");
-  const [schools, list] = useState<Row[]>([]);
+  const [schools, list] = useState<Row>({ universities: [], faculties: [] });
   useEffect(() => {
     request("catalog")
-      .then((c) => list(c.subjects))
+      .then((c) => list(c))
       .catch(() => {});
   }, []);
   useEffect(() => {
@@ -216,7 +216,17 @@ export function Account({
                     onChange={(e) => edit({ ...p, [k]: e.target.value })}
                   />
                   <datalist id={k}>
-                    {[...new Set(schools.map((s) => s[k]))].map((v) => (
+                    {[
+                      ...new Set<string>(
+                        (k === "university"
+                          ? schools.universities
+                          : schools.faculties.filter(
+                              (f: Row) =>
+                                !p.university || f.university === p.university,
+                            )
+                        ).map((s: Row) => s.name),
+                      ),
+                    ].map((v) => (
                       <option key={v} value={v} />
                     ))}
                   </datalist>

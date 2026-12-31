@@ -77,7 +77,7 @@ on conflict do nothing returning id`,
       }
       const rows = await q(
         `with chosen as (
- select p.id,p.shuffle,p.options,s.name,s.citation,random() r from pool p join sources s on s.id=p.source join catalog c on c.id=p.subject where p.subject=$2 and ($4::text is null or p.topic=$4) order by r limit $3)
+ select p.id,p.shuffle,p.options,s.name,s.citation,random() r from pool p join sources s on s.id=p.source join catalog c on c.bank=p.subject where c.id=$2 and ($4::text is null or p.topic=$4) order by r limit $3)
  insert into items(attempt,version,position,source_name,citation,ordering)
  select $1,id,row_number() over(order by r),name,citation,
  array(select n from generate_subscripts(options,1) n order by case when shuffle then random() else n end)

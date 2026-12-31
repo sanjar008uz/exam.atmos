@@ -17,7 +17,7 @@ export async function analytics(c: C) {
       (select count(*)::int from questions) questions,
       (select count(*)::int from pool) available,
       (select count(*)::int from questions where status='draft') drafts,
-      (select count(*)::int from subjects where active) subjects
+      (select count(*)::int from subject_definitions where active) subjects
     from attempts`,
     ],
     [
@@ -37,11 +37,11 @@ export async function analytics(c: C) {
     from dates d left join registrations r using(day) left join activity a using(day) order by d.day`,
     ],
     [
-      `select s.id,s.name,count(*)::int attempts,
+      `select d.id,d.name,count(*)::int attempts,
       count(a.finished)::int completed,
       round(avg(100.0*a.score/nullif(a.total*a.points,0)) filter(where a.finished is not null),1)::float8 accuracy
-      from attempts a join subjects s on s.id=a.subject group by s.id,s.name
-      order by count(*) desc,s.name,s.id limit 8`,
+      from attempts a join subjects s on s.id=a.subject join subject_definitions d on d.id=s.definition group by d.id,d.name
+      order by count(*) desc,d.name,d.id limit 8`,
     ],
     [
       `select mode,count(*)::int attempts from attempts group by mode order by mode`,

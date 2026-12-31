@@ -12,7 +12,7 @@ test("schema installation leaves all application tables empty until explicit cat
   const tables = await pg.query<{ tablename: string }>(
     "select tablename from pg_tables where schemaname='public' and tablename <> 'migrations'",
   );
-  assert.equal(tables.rows.length, 12);
+  assert.equal(tables.rows.length, 14);
   for (const { tablename } of tables.rows) {
     assert.equal(
       (await pg.query("select 1 from " + tablename)).rows.length,

@@ -70,18 +70,27 @@ export function app(database: (c: C) => DB, local = false) {
   api.put("/profile", profile.update);
   api.delete("/profile", profile.remove);
   api.get("/summary", profile.summary);
-  api.get("/catalog", async (c) =>
-    c.json({
+  api.get("/catalog", async (c) => {
+    const [examTypes, universities, faculties, subjects] = await c.var.db.batch(
+      [
+        ["select id,name from exam_types where active order by name"],
+        ["select id,name from universities where active order by name"],
+        [
+          "select f.id,f.name,u.name university from faculties f join universities u on u.id=f.university join faculty_definitions d on d.id=f.definition where f.active and u.active and d.active order by f.name",
+        ],
+        [
+          "select c.*, coalesce((select json_agg(t) from (select topic,count(*)::int available from pool where subject=c.bank group by topic order by topic)t),'[]'::json) topics from catalog c order by name,id",
+        ],
+      ],
+    );
+    return c.json({
       limits: settings(c),
-      subjects: (
-        await c.var.db.batch([
-          [
-            "select c.*, coalesce((select json_agg(t) from (select topic,count(*)::int available from pool where subject=c.id group by topic order by topic)t),'[]'::json) topics from catalog c order by name",
-          ],
-        ])
-      )[0],
-    }),
-  );
+      examTypes,
+      universities,
+      faculties,
+      subjects,
+    });
+  });
   api.get("/history", exams.history);
   api.post("/attempts", exams.create);
   api.get("/attempts/:id", exams.attempt);
@@ -96,6 +105,8 @@ export function app(database: (c: C) => DB, local = false) {
   api.get("/admin/attempts", analytics.attempts);
   api.get("/admin/data", admin.overview);
   api.post("/admin/catalog/:table", admin.catalog);
+  api.post("/admin/definitions/:table", admin.definitions);
+  api.post("/admin/link/:table", admin.link);
   api.post("/admin/question", admin.edit);
   api.post("/admin/review", admin.review);
   api.post("/admin/import", admin.batch);

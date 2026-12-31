@@ -7,8 +7,6 @@ const base = z.strictObject({ name: label, active: z.boolean() });
 const schemas = {
   exam_types: base,
   universities: base,
-  faculties: base.extend({ university: z.uuid() }),
-  subjects: base.extend({ faculty: z.uuid(), kind: z.uuid() }),
   sources: base.extend({ category: label, citation: long }),
 };
 export async function overview(c: C) {
@@ -17,6 +15,14 @@ export async function overview(c: C) {
     ...tables.map((table): [string] => [
       "select * from " + table + " order by name",
     ]),
+    ["select * from faculty_definitions order by name"],
+    ["select * from subject_definitions order by name"],
+    [
+      "select f.*,u.name university_name from faculties f join universities u on u.id=f.university order by u.name,f.name",
+    ],
+    [
+      "select s.*,f.name faculty_name,u.name university_name,e.name kind_name from subjects s join faculties f on f.id=s.faculty join universities u on u.id=f.university join exam_types e on e.id=s.kind order by u.name,f.name,s.name",
+    ],
     [
       `select q.id,q.status,q.subject,q.revision,v.topic,v.body,v.options,v.correct,v.explanation,v.source,v.locator,v.difficulty,v.shuffle
        from questions q join question_versions v on q.id=v.question and q.revision=v.revision order by q.created_at desc`,
@@ -27,14 +33,18 @@ export async function overview(c: C) {
   ]);
   return c.json({
     ...Object.fromEntries(tables.map((table, i) => [table, rows[i]])),
-    questions: rows[tables.length],
-    metrics: rows[tables.length + 1][0],
+    faculties: rows[tables.length],
+    subjects: rows[tables.length + 1],
+    faculty_links: rows[tables.length + 2],
+    subject_links: rows[tables.length + 3],
+    questions: rows[tables.length + 4],
+    metrics: rows[tables.length + 5][0],
   });
 }
 
 export async function catalog(c: C) {
   const table = z
-    .enum(["exam_types", "universities", "faculties", "subjects", "sources"])
+    .enum(["exam_types", "universities", "sources"])
     .parse(c.req.param("table"));
   const { id, ...raw } = z
     .record(z.string(), z.unknown())
@@ -49,6 +59,112 @@ export async function catalog(c: C) {
   if (id) values.push(z.uuid().parse(id));
   const [row] = await c.var.db.tx((q) => q(sql + " returning id", ...values));
   check(row, 404);
+  return c.json(row);
+}
+// Shared names can be registered before any institution is assigned.
+export async function definitions(c: C) {
+  const type = z.enum(["faculties", "subjects"]).parse(c.req.param("table"));
+  const table =
+    type === "faculties" ? "faculty_definitions" : "subject_definitions";
+  const raw = await c.req.json();
+  const input = z
+    .union([
+      z.strictObject({ names: z.array(label).min(1).max(200) }),
+      base.extend({ id: z.uuid() }),
+    ])
+    .parse(raw);
+  return c.json(
+    await c.var.db.tx(async (q) => {
+      if ("names" in input) {
+        const rows = await q(
+          `insert into ${table}(name) select value from unnest($1::text[]) as value
+         on conflict(lower(btrim(name))) do nothing returning id`,
+          input.names,
+        );
+        return { added: rows.length };
+      }
+      const [row] = await q(
+        `update ${table} set name=$2,active=$3 where id=$1 returning id`,
+        input.id,
+        input.name,
+        input.active,
+      );
+      check(row, 404);
+      await q(
+        `update ${type} set name=$2 where definition=$1`,
+        input.id,
+        input.name,
+      );
+      return row;
+    }),
+  );
+}
+
+// The existing faculty and subject IDs represent offerings, not the bank.
+// Editing an offering only toggles availability; it cannot change old attempts.
+export async function link(c: C) {
+  const type = z
+    .enum(["faculty_links", "subject_links"])
+    .parse(c.req.param("table"));
+  const raw = z.record(z.string(), z.unknown()).parse(await c.req.json());
+  const table = type === "faculty_links" ? "faculties" : "subjects";
+  if ("id" in raw) {
+    const v = z.strictObject({ id: z.uuid(), active: z.boolean() }).parse(raw);
+    const [row] = await c.var.db.tx((q) =>
+      q(
+        `update ${table} set active=$2 where id=$1 returning id`,
+        v.id,
+        v.active,
+      ),
+    );
+    check(row, 404);
+    return c.json(row);
+  }
+  if (type === "faculty_links") {
+    const v = z
+      .strictObject({
+        definition: z.uuid(),
+        university: z.uuid(),
+        active: z.boolean(),
+      })
+      .parse(raw);
+    const [row] = await c.var.db.tx((q) =>
+      q(
+        `insert into faculties(name,university,definition,active)
+       select d.name,u.id,d.id,$3 from faculty_definitions d cross join universities u
+       where d.id=$1 and u.id=$2 and d.active and u.active
+       on conflict(university,definition) do update set active=excluded.active returning id`,
+        v.definition,
+        v.university,
+        v.active,
+      ),
+    );
+    check(row);
+    return c.json(row);
+  }
+  const v = z
+    .strictObject({
+      definition: z.uuid(),
+      faculty: z.uuid(),
+      kind: z.uuid(),
+      active: z.boolean(),
+    })
+    .parse(raw);
+  const [row] = await c.var.db.tx((q) =>
+    q(
+      `insert into subjects(name,faculty,kind,definition,active)
+     select d.name,f.id,e.id,d.id,$4 from subject_definitions d cross join faculties f cross join exam_types e
+     join faculty_definitions fd on true join universities u on true
+     where d.id=$1 and f.id=$2 and e.id=$3 and fd.id=f.definition and u.id=f.university
+     and d.active and f.active and fd.active and u.active and e.active
+     on conflict(faculty,kind,definition) do update set active=excluded.active returning id`,
+      v.definition,
+      v.faculty,
+      v.kind,
+      v.active,
+    ),
+  );
+  check(row);
   return c.json(row);
 }
 const question = z
@@ -185,7 +301,9 @@ export async function batch(c: C) {
   return c.json(
     await c.var.db.tx(async (q) => {
       const subjects = new Set(
-        (await q("select id from subjects where active")).map((x) => x.id),
+        (await q("select id from subject_definitions where active")).map(
+          (x) => x.id,
+        ),
       );
       const sources = new Set(
         (await q("select id from sources where active")).map((x) => x.id),

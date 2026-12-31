@@ -7,6 +7,8 @@ const tabs = [
   "universities",
   "faculties",
   "subjects",
+  "faculty_links",
+  "subject_links",
   "sources",
   "questions",
   "batch",
@@ -15,15 +17,17 @@ type Tab = (typeof tabs)[number];
 const refs: Record<string, Tab> = {
   university: "universities",
   kind: "exam_types",
-  faculty: "faculties",
+  faculty: "faculty_links",
   subject: "subjects",
   source: "sources",
 };
 const fields: Record<string, string[]> = {
   exam_types: ["name"],
   universities: ["name"],
-  faculties: ["name", "university"],
-  subjects: ["name", "faculty", "kind"],
+  faculties: ["name"],
+  subjects: ["name"],
+  faculty_links: ["definition", "university"],
+  subject_links: ["definition", "faculty", "kind"],
   sources: ["name", "category", "citation"],
   questions: [
     "subject",
@@ -66,6 +70,14 @@ export default function ContentManager() {
   }, []);
   if (!data) return <p>{t(error ?? "loading")}</p>;
   const q = tab === "questions";
+  const definition = tab === "faculties" || tab === "subjects";
+  const link = tab === "faculty_links" || tab === "subject_links";
+  const ref = (k: string) =>
+    k === "definition"
+      ? tab === "faculty_links"
+        ? "faculties"
+        : "subjects"
+      : refs[k];
   function save(form: HTMLFormElement, commit: boolean) {
     const v: Row = Object.fromEntries(new FormData(form));
     void run(async () => {
@@ -84,7 +96,26 @@ export default function ContentManager() {
           v.shuffle = !!v.shuffle;
           v.revision = edit.revision;
         } else v.active = !!v.active;
-        await request("admin/" + (q ? "question" : "catalog/" + tab), v);
+        if (definition) {
+          await request(
+            "admin/definitions/" + tab,
+            edit.id
+              ? { id: edit.id, name: v.name, active: v.active }
+              : {
+                  names: v.names
+                    .split(/\r?\n/)
+                    .map((x: string) => x.trim())
+                    .filter(Boolean),
+                },
+          );
+        } else if (link) {
+          await request(
+            "admin/link/" + tab,
+            edit.id ? { id: edit.id, active: v.active } : v,
+          );
+        } else {
+          await request("admin/" + (q ? "question" : "catalog/" + tab), v);
+        }
         form.reset();
       }
       await load();
@@ -155,43 +186,72 @@ export default function ContentManager() {
           </>
         ) : (
           <>
-            {fields[tab].map((k) => (
-              <label key={k}>
-                {t(refs[k] ?? (k === "correct" ? "answerIndex" : (k as Key)))}
-                {refs[k] ? (
-                  <select name={k} required defaultValue={edit[k]}>
-                    {data[refs[k]]
-                      .filter(
-                        (r: Row) =>
-                          !(k === "subject" && edit.id) ||
-                          r.id === edit.subject,
-                      )
-                      .map((r: Row) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                  </select>
-                ) : (
-                  <textarea
-                    name={k}
-                    rows={k === "options" ? 5 : 2}
-                    required={!["locator", "difficulty"].includes(k)}
-                    defaultValue={
-                      k === "options" ? edit.options?.join("\n") : edit[k]
-                    }
-                  />
-                )}
+            {definition && <p>{t("sharedDefinitions")}</p>}
+            {link && edit.id && (
+              <p>
+                {[
+                  edit.university_name,
+                  edit.faculty_name,
+                  edit.name,
+                  edit.kind_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+            {tab === "subjects" && <p>{t("sharedBank")}</p>}
+            {definition && !edit.id ? (
+              <label>
+                {t("definitionNames")}
+                <textarea name="names" rows={6} required />
               </label>
-            ))}
-            <label>
-              <input
-                type="checkbox"
-                name={q ? "shuffle" : "active"}
-                defaultChecked={q ? edit.shuffle : (edit.active ?? true)}
-              />
-              {q ? t("shuffle") : t("active")}
-            </label>
+            ) : (
+              (link && edit.id ? [] : fields[tab]).map((k) => (
+                <label key={k}>
+                  {t(
+                    k === "faculty"
+                      ? "faculties"
+                      : (ref(k) ??
+                          (k === "correct" ? "answerIndex" : (k as Key))),
+                  )}
+                  {ref(k) ? (
+                    <select name={k} required defaultValue={edit[k]}>
+                      {data[ref(k)]
+                        .filter((r: Row) =>
+                          k === "subject" && edit.id
+                            ? r.id === edit.subject
+                            : r.active || r.id === edit[k],
+                        )
+                        .map((r: Row) => (
+                          <option key={r.id} value={r.id}>
+                            {r.university_name ? r.university_name + " — " : ""}
+                            {r.name}
+                          </option>
+                        ))}
+                    </select>
+                  ) : (
+                    <textarea
+                      name={k}
+                      rows={k === "options" ? 5 : 2}
+                      required={!["locator", "difficulty"].includes(k)}
+                      defaultValue={
+                        k === "options" ? edit.options?.join("\n") : edit[k]
+                      }
+                    />
+                  )}
+                </label>
+              ))
+            )}
+            {(!definition || edit.id) && (
+              <label>
+                <input
+                  type="checkbox"
+                  name={q ? "shuffle" : "active"}
+                  defaultChecked={q ? edit.shuffle : (edit.active ?? true)}
+                />
+                {q ? t("shuffle") : t("active")}
+              </label>
+            )}
           </>
         )}
         <button disabled={busy}>
@@ -259,7 +319,15 @@ export default function ContentManager() {
                 {v.name} {v.active ? "" : "(" + t("inactive") + ")"}
               </b>
               <small>
-                {v.citation} · {v.id}
+                {[
+                  v.university_name,
+                  v.faculty_name,
+                  v.kind_name,
+                  v.citation,
+                  v.id,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </small>
             </>
           )}
