@@ -1202,3 +1202,15 @@ progress::-moz-progress-bar {
 :root:not([data-dark]) .tile { background:linear-gradient(146deg,#f8ffff,#d8e9ef); color:#155e82; box-shadow:inset 0 1px 1px #fff,0 4px 10px #174a5811; }
 :root:not([data-dark]) .card { box-shadow:0 10px 34px -22px #214d5950; }
 @media(max-width:420px){header .wrap nav{gap:6px;flex-wrap:wrap;justify-content:flex-end;}header .wrap .account{width:36px;height:36px;}}
+
+
+/* Original lightweight CSS-3D objects, purely decorative, no external asset calls. */
+.personal-heading{position:relative;isolation:isolate;overflow:hidden;}
+.academic-visual{margin-left:auto;width:164px;height:98px;position:relative;perspective:380px;flex:none;}
+.academic-orbit{position:absolute;inset:12px 5px;border:1px solid var(--border);border-radius:50%;transform:rotate(-12deg);}
+.academic-cube{position:absolute;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;color:#155e82;background:linear-gradient(145deg,#fbffff,#c3e0ec);box-shadow:5px 8px 0 #9dbecb,12px 14px 18px #19506429;transform:rotateX(18deg) rotateY(-20deg) rotateZ(-8deg);}
+.academic-cube svg{width:23px;height:23px;}
+.cube-book{left:8px;top:29px}.cube-cap{left:59px;top:8px}.cube-chart{left:110px;top:33px}
+@media(max-width:680px){.academic-visual{display:none;}}
+@media(prefers-reduced-motion:reduce){.academic-cube{transform:none;}}
+.academic-subjects{max-height:350px;overflow:auto}

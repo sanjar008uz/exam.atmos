@@ -27,7 +27,7 @@ export async function summary(c: C) {
   const [[metrics],sources,hours,campaigns] = await c.var.db.batch([
     [`select count(*)::int sessions, count(*) filter(where not authenticated)::int anonymous,
        count(*) filter(where authenticated)::int authenticated,
-       count(*) filter(where seen >= now()-interval '5 minutes')::int active
+       count(*) filter(where seen >= now()-interval '5 minutes')::int active,round(coalesce(avg(extract(epoch from seen-started)),0)/60,1)::float8 average_observed_minutes
        from traffic_sessions where started>=now()-interval '30 days'`],
     [`select source,count(*)::int sessions,count(*) filter(where authenticated)::int authenticated
        from traffic_sessions where started>=now()-interval '30 days'
@@ -40,3 +40,4 @@ export async function summary(c: C) {
   ]);
   return c.json({metrics,sources,hours,campaigns});
 }
+

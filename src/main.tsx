@@ -32,6 +32,7 @@ import {
 } from "./i18n";
 import Setup from "./Setup";
 import Notifications from "./Notifications";
+import AcademicVisual from "./AcademicVisual";
 import { trackTraffic } from "./traffic";
 import { searchCatalog } from "./catalogSearch";
 import Avatar from "./Avatar";
@@ -97,7 +98,8 @@ function Dashboard({
     ];
   const n = choices.length;
   const prefs = user.preferences;
-  const quick = !!prefs?.facultyId && Array.isArray(prefs.subjectIds) && prefs.subjectIds.length > 0 && !retry;
+  const savedFaculty: Row | undefined = data.faculties.find((f:Row)=>f.id===prefs?.facultyId);
+  const quick = !!savedFaculty && Array.isArray(prefs?.subjectIds) && prefs.subjectIds.length > 0 && !retry;
   const list: Row[] = data.subjects.filter((s: Row) =>
     choices.every((v, i) => s[keys[i]] === v) &&
     (!quick || (s.faculty_id === prefs.facultyId && prefs.subjectIds.includes(s.id))),
@@ -150,9 +152,10 @@ function Dashboard({
               {t("setupProfile")} →
             </a>
           ) : (
-            <p>{n ? t("continueSetup") : t("choose")} {quick && <a href="#settings">{t("setupProfile")}</a>}</p>
+            <p>{n ? t("continueSetup") : t("choose")} {<a href="#settings">{t("setupProfile")}</a>}</p>
           )}
         </div>
+        {!profile && <AcademicVisual />}
       </section>
       {profile && <Overview />}
       <div className={profile ? "profile" : "workspace"}>
@@ -232,7 +235,7 @@ function Dashboard({
                   key={v}
                   disabled={(n > 0 || quick) && !ready(v)}
                   onClick={() => {
-                    choose(quick && n === 0 ? [v, prefs.university, prefs.faculty] : [...choices, v]);
+                    choose(quick && n === 0 ? [v, savedFaculty!.university, savedFaculty!.name] : [...choices, v]);
                     setSearch("");
                   }}
                 >
@@ -441,3 +444,4 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </LanguageProvider>,
 );
+

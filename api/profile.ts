@@ -11,6 +11,8 @@ const schema = z.strictObject({
   universityId: z.uuid().nullable().optional(),
   facultyId: z.uuid().nullable().optional(),
   subjectIds: z.array(z.uuid()).max(200).optional(),
+  curriculumIds: z.array(z.uuid()).max(200).optional(),
+  personalSubjects: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
   theme: z.enum(["system", "light", "dark"]),
   language: z.enum(["uz", "en", "ru"]),
   photo: z
@@ -25,7 +27,9 @@ export async function update(c: C) {
     const { universityId, facultyId, subjectIds } = value;
     const selected = [...new Set(subjectIds ?? [])];
     check(!facultyId || universityId);
-    check(!selected.length || facultyId);
+    const curriculum = [...new Set(value.curriculumIds ?? [])];
+    check(!(selected.length || curriculum.length) || facultyId);
+    if (value.personalSubjects) value.personalSubjects = [...new Set(value.personalSubjects)];
     if (universityId) {
       const [u] = await q("select name from universities where id=$1 and active", universityId);
       check(u);
@@ -37,7 +41,7 @@ export async function update(c: C) {
         );
         check(f);
         value.faculty = f.name;
-      } else value.faculty = "";
+      } // A student-entered faculty is private profile data, never an official catalog entry.
     }
     if (selected.length) {
       const rows = await q(
@@ -46,6 +50,11 @@ export async function update(c: C) {
       );
       check(rows.length === selected.length);
     }
+    if (curriculum.length) {
+      const rows = await q("select id from academic_curriculum where faculty=$1 and id=any($2::uuid[])",facultyId,curriculum);
+      check(rows.length === curriculum.length);
+    }
+    if (value.curriculumIds) value.curriculumIds=curriculum;
     if (subjectIds) value.subjectIds = selected;
     const [updated] = await q(
       "update users set preferences=$2::jsonb,updated_at=now() where id=$1 returning preferences",
@@ -108,3 +117,4 @@ export async function summary(c: C) {
       .map((a) => a.result!.sum),
   });
 }
+

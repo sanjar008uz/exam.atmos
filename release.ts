@@ -29,6 +29,10 @@ export function upgradeSQL() {
       ${readFileSync("db/007.sql", "utf8")}
       insert into migrations(version) values ('007.sql');
     end if;
+    if not exists(select from migrations where version='008.sql') then
+      ${readFileSync("db/008.sql", "utf8")}
+      insert into migrations(version) values ('008.sql');
+    end if;
     end $release$;`;
 }
 const { MIGRATION_DATABASE_URL } = process.env;
@@ -46,11 +50,12 @@ if (
       fetchOptions: { signal: AbortSignal.timeout(25000) },
     });
     await db.query(upgradeSQL(), []);
-    console.info("Exam Atmos database 007 ready");
+    console.info("Exam Atmos database 008 ready");
   } catch {
     console.error(
-      "Database release 007 failed. Check MIGRATION_DATABASE_URL and schema permissions.",
+      "Database release 008 failed. Check MIGRATION_DATABASE_URL and schema permissions.",
     );
     process.exitCode = 1;
   }
 }
+

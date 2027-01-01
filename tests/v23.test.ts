@@ -39,6 +39,11 @@ test("profile choices, pseudonymous traffic and administrator notifications", as
  assert.equal((await call("notifications",student))[0].read,true);
  assert.equal((await call("admin/notifications",admin))[0].reads,1);
  await call("notifications/"+crypto.randomUUID()+"/read",student,{},404);
+ const target=await call("admin/notifications",admin,{title:"Group",body:"For your faculty",audience:"faculty",audienceId:f.id},201);
+ const later=await call("admin/notifications",admin,{title:"Later",body:"Scheduled",publishAt:new Date(Date.now()+86400000).toISOString()},201);
+ const list=await call("notifications",student);
+ assert.ok(list.some((r:any)=>r.id===target.id));assert.ok(!list.some((r:any)=>r.id===later.id));
+ await call("notifications/"+later.id+"/read",student,{},404);
  await db.batch([["update traffic_sessions set seen=now()-interval '91 days' where id=$1",v.id]]);
  await call("traffic","",{...v,id:crypto.randomUUID()});
  assert.equal((await db.batch([["select from traffic_sessions where id=$1",v.id]]))[0].length,0);
@@ -48,3 +53,4 @@ test("attribution retains known channel and a safe campaign slug only",()=>{
  assert.deepEqual(attribution(new URL("https://examatmos.uz/"),"https://t.me/example?secret=1"),{source:"telegram",campaign:null});
  assert.deepEqual(attribution(new URL("https://examatmos.uz/?utm_campaign=person%40mail.test"),"https://instagram.com.evil.test/"),{source:"other",campaign:null});
 });
+

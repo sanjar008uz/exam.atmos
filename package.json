@@ -12,7 +12,8 @@
     "migrate": "tsx migrate.ts",
     "e2e": "playwright test",
     "seed:catalog": "tsx migrate.ts --with-catalog",
-    "migrate:007": "node --import tsx release.ts"
+    "migrate:007": "node --import tsx release.ts",
+    "migrate:008": "node --import tsx release.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "6.0.0",
