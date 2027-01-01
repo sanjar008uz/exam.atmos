@@ -167,7 +167,12 @@ export default {
     if (url.pathname === "/" && ["GET", "HEAD"].includes(req.method)) {
       if (!primary || !origin) return new Response(null, { status: 404 });
       if (secondary && url.origin === secondary && secondary !== primary && env.REDIRECT_SECONDARY_HOME === "true") {
-        return new Response(null, { status: 302, headers: { Location: primary + "/", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+        const target = new URL(primary + "/");
+        for (const key of ["utm_source","utm_medium","utm_campaign"]) {
+          const value = url.searchParams.get(key);
+          if (value && /^[a-zA-Z0-9_-]{1,64}$/.test(value)) target.searchParams.set(key,value);
+        }
+        return new Response(null, { status: 302, headers: { Location: target.href, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
       }
       if (env.ASSETS) return env.ASSETS.fetch(req);
       return new Response(null, { status: 503 });

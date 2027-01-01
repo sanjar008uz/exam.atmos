@@ -69,6 +69,7 @@ test("Postgres exam lifecycle", async (t) => {
   });
   const { subjects } = await call("catalog", student);
   assert.equal(subjects.length, 5);
+  assert.ok(subjects.every((s: any) => typeof s.ready === 'boolean' && !('available' in s) && !('bank' in s) && s.topics.every((t: any) => !('available' in t))));
   const start = {
     id: crypto.randomUUID(),
     subject: subjects[0].id,
@@ -148,9 +149,9 @@ test("Postgres exam lifecycle", async (t) => {
     });
     assert.equal(csv.valid.length, 1);
     await batch(row, true);
-    assert.equal((await call("catalog", student)).subjects[0].available, 4);
+    assert.equal((await call("catalog", student)).subjects[0].ready, true);
     await call("admin/review", admin, { id, revision: 2, status: "approved" });
-    assert.equal((await call("catalog", student)).subjects[0].available, 5);
+    assert.equal((await call("catalog", student)).subjects[0].ready, true);
   });
   await t.test(
     "weighted exams keep answers private until submission",
@@ -311,8 +312,9 @@ test("Postgres exam lifecycle", async (t) => {
       assert.notEqual(offering, bank.id);
       directory = await call("catalog", student);
       const shared = directory.subjects.find((r: any) => r.id === offering);
-      assert.equal(shared.bank, bank.id);
-      assert.equal(shared.available, 5);
+      assert.equal(shared.ready, true);
+      assert.equal(shared.available, undefined);
+      assert.equal(shared.bank, undefined);
       assert.deepEqual(
         shared.topics,
         directory.subjects.find((r: any) => r.id === bank.id).topics,

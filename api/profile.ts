@@ -8,6 +8,11 @@ const schema = z.strictObject({
   university: text,
   faculty: text,
   year: z.int().min(0).max(8),
+  universityId: z.uuid().nullable().optional(),
+  facultyId: z.uuid().nullable().optional(),
+  subjectIds: z.array(z.uuid()).max(200).optional(),
+  curriculumIds: z.array(z.uuid()).max(200).optional(),
+  personalSubjects: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
   theme: z.enum(["system", "light", "dark"]),
   language: z.enum(["uz", "en", "ru"]),
   photo: z
@@ -18,13 +23,45 @@ const schema = z.strictObject({
 });
 export async function update(c: C) {
   const value = schema.parse(await c.req.json());
-  const [[row]] = await c.var.db.batch([
-    [
+  const row = await c.var.db.tx(async (q) => {
+    const { universityId, facultyId, subjectIds } = value;
+    const selected = [...new Set(subjectIds ?? [])];
+    check(!facultyId || universityId);
+    const curriculum = [...new Set(value.curriculumIds ?? [])];
+    check(!(selected.length || curriculum.length) || facultyId);
+    if (value.personalSubjects) value.personalSubjects = [...new Set(value.personalSubjects)];
+    if (universityId) {
+      const [u] = await q("select name from universities where id=$1 and active", universityId);
+      check(u);
+      value.university = u.name;
+      if (facultyId) {
+        const [f] = await q(
+          "select f.name from faculties f join faculty_definitions d on d.id=f.definition where f.id=$1 and f.university=$2 and f.active and d.active",
+          facultyId, universityId,
+        );
+        check(f);
+        value.faculty = f.name;
+      } // A student-entered faculty is private profile data, never an official catalog entry.
+    }
+    if (selected.length) {
+      const rows = await q(
+        "select c.id from catalog c join subjects s on s.id=c.id where s.faculty=$1 and c.id=any($2::uuid[])",
+        facultyId, selected,
+      );
+      check(rows.length === selected.length);
+    }
+    if (curriculum.length) {
+      const rows = await q("select id from academic_curriculum where faculty=$1 and id=any($2::uuid[])",facultyId,curriculum);
+      check(rows.length === curriculum.length);
+    }
+    if (value.curriculumIds) value.curriculumIds=curriculum;
+    if (subjectIds) value.subjectIds = selected;
+    const [updated] = await q(
       "update users set preferences=$2::jsonb,updated_at=now() where id=$1 returning preferences",
-      c.var.user.id,
-      JSON.stringify(value),
-    ],
-  ]);
+      c.var.user.id, JSON.stringify(value),
+    );
+    return updated;
+  });
   check(row, 404);
   return c.json(row.preferences);
 }
@@ -80,3 +117,4 @@ export async function summary(c: C) {
       .map((a) => a.result!.sum),
   });
 }
+

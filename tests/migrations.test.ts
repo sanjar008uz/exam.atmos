@@ -12,7 +12,7 @@ test("schema installation leaves all application tables empty until explicit cat
   const tables = await pg.query<{ tablename: string }>(
     "select tablename from pg_tables where schemaname='public' and tablename <> 'migrations'",
   );
-  assert.equal(tables.rows.length, 14);
+  assert.equal(tables.rows.length, 19);
   for (const { tablename } of tables.rows) {
     assert.equal(
       (await pg.query("select 1 from " + tablename)).rows.length,
@@ -46,4 +46,20 @@ test("production upgrade preserves old timed attempts and supports redeployment"
     [{ mode: "legacy", total: 10, minutes: 40, rules: null }],
   );
   assert.equal((await pg.query("select * from users")).rows.length, 1);
+});
+
+
+test("reference seed is additive and idempotent", async t => {
+ const pg=new PGlite({extensions:{pgcrypto}});t.after(()=>pg.close());
+ await migrate(sql=>pg.exec(sql));
+ const seed=readFileSync("db/reference-v23.sql","utf8");
+ const universities=[...new Set([...seed.matchAll(/\('([^']*)','[^']*','https:\/\//g)].map(m=>m[1]))];
+ for(const name of universities)await pg.query("insert into universities(name) values($1)",[name]);
+ const [u]=(await pg.query<{id:string}>("select id from universities where name like 'TATU%'")).rows;
+ const [f]=(await pg.query<{id:string}>("insert into faculties(university,name) values($1,'AKT sohasi Iqtisodiyot va Menejment') returning id",[u.id])).rows;
+ await pg.exec(seed);await pg.exec(seed);
+ assert.equal((await pg.query("select * from faculties")).rows.length,80);
+ assert.equal((await pg.query("select * from academic_curriculum")).rows.length,56);
+ assert.equal((await pg.query("select * from faculties where id=$1",[f.id])).rows.length,1);
+ assert.equal((await pg.query("select * from catalog")).rows.length,0);
 });

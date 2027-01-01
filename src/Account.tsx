@@ -98,8 +98,13 @@ export function Account({
     displayName: user.name.slice(0, 200) || "Student",
     university: "",
     faculty: "",
+    universityId: null,
+    facultyId: null,
+    subjectIds: [],
+    curriculumIds: [],
+    personalSubjects: [],
     year: 0,
-    theme: "system",
+    theme: "light",
     photo: null,
     ...user.preferences,
   };
@@ -107,22 +112,27 @@ export function Account({
     [busy, wait] = useState(false),
     [error, fail] = useState<Key>(),
     [confirm, ask] = useState("");
-  const [schools, list] = useState<Row>({ universities: [], faculties: [] });
+  const [schools, list] = useState<Row>({ universities: [], faculties: [], subjects: [], curriculum: [] });
   useEffect(() => {
     request("catalog")
       .then((c) => list(c))
-      .catch(() => {});
+      .catch((e) => fail(failureKey(e)));
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = p.theme;
   }, [p.theme, user]);
+  const label = lang === "uz" ? "Mening fanlarim" : lang === "ru" ? "Мои предметы" : "My subjects";
+  const subjects: Row[] = schools.subjects.filter((s: Row) => s.faculty_id === p.facultyId);
+  const [manual,setManual] = useState<string>((p.personalSubjects ?? []).join("\n"));
+  const curriculum: Row[] = (schools.curriculum ?? []).filter((s: Row) => s.faculty_id === p.facultyId);
+  const localLabel = (uz:string,ru:string,en:string) => lang==="uz"?uz:lang==="ru"?ru:en;
   async function submit(skip = false) {
     wait(true);
     fail(undefined);
     try {
       const preferences = await request(
         "profile",
-        { ...(skip ? initial : p), language: lang },
+        { ...(skip ? initial : p), personalSubjects: skip ? (initial.personalSubjects ?? []) : manual.split(/\n/).map(x=>x.trim()).filter(Boolean), language: lang },
         "PUT",
       );
       document.documentElement.dataset.theme = preferences.theme;
@@ -206,33 +216,50 @@ export function Account({
                   ))}
                 </select>
               </label>
-              {(["university", "faculty"] as const).map((k) => (
-                <label key={k}>
-                  {t(k === "university" ? "uni" : "program")}
-                  <input
-                    maxLength={200}
-                    value={p[k]}
-                    list={k}
-                    onChange={(e) => edit({ ...p, [k]: e.target.value })}
-                  />
-                  <datalist id={k}>
-                    {[
-                      ...new Set<string>(
-                        (k === "university"
-                          ? schools.universities
-                          : schools.faculties.filter(
-                              (f: Row) =>
-                                !p.university || f.university === p.university,
-                            )
-                        ).map((s: Row) => s.name),
-                      ),
-                    ].map((v) => (
-                      <option key={v} value={v} />
-                    ))}
-                  </datalist>
-                </label>
-              ))}
+              <label>
+                {t("uni")}
+                <select value={p.universityId || ""} onChange={(e) => {
+                  const u = schools.universities.find((s: Row) => s.id === e.target.value);
+                  edit({ ...p, universityId: u?.id ?? null, university: u?.name ?? "", facultyId: null, faculty: "", subjectIds: [], curriculumIds: [] }); setManual("");
+                }}>
+                  <option value="">{p.university || t("notSet")}</option>
+                  {schools.universities.map((s: Row) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              <label>
+                {t("faculty")}
+                <select value={p.facultyId || ""} disabled={!p.universityId} onChange={(e) => {
+                  const f = schools.faculties.find((s: Row) => s.id === e.target.value && s.university_id === p.universityId);
+                  edit({ ...p, facultyId: f?.id ?? null, faculty: f?.name ?? "", subjectIds: [], curriculumIds: [] }); setManual("");
+                }}>
+                  <option value="">{p.faculty || t("notSet")}</option>
+                  {schools.faculties.filter((f: Row) => f.university_id === p.universityId).map((f: Row) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </label>
             </div>
+            {p.universityId && !p.facultyId && <label>
+              {localLabel("Fakultetingiz ro‘yxatda yo‘qmi? Nomini yozing", "Нет факультета в списке? Введите название", "Faculty not listed? Enter its name")}
+              <input maxLength={200} value={p.faculty} onChange={e=>edit({...p,faculty:e.target.value})}/>
+            </label>}
+            {p.facultyId && <fieldset className="academic-subjects">
+              <legend>{label}</legend>
+              {subjects.length ? subjects.map((s) => <label key={s.id}>
+                <input type="checkbox" checked={(p.subjectIds ?? []).includes(s.id)} onChange={(e) => {
+                  const checked = e.target.checked;
+                  edit((old: Row) => ({ ...old, subjectIds: checked ? [...new Set([...(old.subjectIds ?? []), s.id])] : (old.subjectIds ?? []).filter((id: string) => id !== s.id) }));
+                }} />
+                {s.name}
+              </label>) : <small>{t("noSubjects")}</small>}
+            </fieldset>}
+            {curriculum.length > 0 && <fieldset className="academic-subjects">
+              <legend>{localLabel("Rasmiy o‘quv reja fanlari","Предметы учебного плана","Official curriculum subjects")}</legend>
+              <small>{localLabel("Fanlar o‘quv dasturiga tegishli; hammasida test mavjud bo‘lmasligi mumkin.","Предметы учебного плана; тесты доступны не для всех.","Curriculum subjects; not all have tests yet.")}</small>
+              {curriculum.map(s=><label key={s.id}><input type="checkbox" checked={(p.curriculumIds??[]).includes(s.id)} onChange={e=>{const checked=e.target.checked;edit((old:Row)=>({...old,curriculumIds:checked?[...new Set([...(old.curriculumIds??[]),s.id])]:(old.curriculumIds??[]).filter((id:string)=>id!==s.id)}));}}/>{s.name} · {s.program}</label>)}
+            </fieldset>}
+            {p.universityId && <label>{localLabel("Ro‘yxatda yo‘q fanlar (har satrga bittadan)","Другие предметы (по одному в строке)","Other subjects (one per line)")}
+              <textarea value={manual} maxLength={4800} rows={3} onChange={e=>setManual(e.target.value)}/>
+              <small>{localLabel("Faqat shaxsiy profilingizda saqlanadi.","Сохраняются только в вашем профиле.","Saved only in your own profile.")}</small>
+            </label>}
             <label>
               {t("photoUpload")} · JPG, PNG, WebP ≤ 5 MB
               <input
@@ -319,3 +346,4 @@ export function Account({
     </>
   );
 }
+

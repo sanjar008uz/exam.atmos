@@ -9,6 +9,9 @@ export async function analytics(c: C) {
       (select count(*)::int from users) users,
       (select count(*)::int from users where created_at >= now()-interval '7 days') new_users,
       (select count(distinct student)::int from attempts where started >= now()-interval '7 days') active_users,
+      (select count(distinct student)::int from attempts where started >= now()-interval '1 day') exam_dau,
+      (select count(distinct student)::int from attempts where started >= now()-interval '30 days') exam_mau,
+      (select count(*)::int from (select student from attempts group by student having count(*)>1) rpt) repeat_students,
       count(*)::int attempts,
       count(*) filter(where finished is not null)::int completed,
       count(*) filter(where finished is null and (expires is null or expires>now()))::int ongoing,
@@ -106,3 +109,4 @@ export async function attempts(c: C) {
   ]);
   return c.json({ rows, total: total.total, page, size });
 }
+
