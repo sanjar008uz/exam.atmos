@@ -73,3 +73,5 @@ footer.links {background:#eff4fc;color:#263853;}
 [data-dark] .links nav a{color:#b8c3d5;}
 [data-dark] .study-hero .hero-person small{color:#455f88;}
 [data-dark] .study-hero .hero-greeting .personal-avatar{color:white;}
+
+:root:not([data-dark]) .footer-brand small,:root:not([data-dark]) .footer-social{color:#455f88;}
