@@ -5,6 +5,7 @@ import { request, go, failureKey, type Row } from "./client";
 import { Logo } from "./Landing";
 import { Footer } from "./Footer";
 import Avatar from "./Avatar";
+import { academicProfile, completeAcademicProfile } from "./academic";
 
 export function Overview() {
   const { t, lang } = useLanguage();
@@ -115,7 +116,7 @@ export function Account({
   const [schools, list] = useState<Row>({ universities: [], faculties: [], subjects: [], curriculum: [] });
   useEffect(() => {
     request("catalog")
-      .then((c) => list(c))
+      .then((c) => { list(c); edit((old:Row)=>{const a=academicProfile(old,c);return {...old,universityId:a.university?.id??old.universityId,university:a.university?.name??old.university,facultyId:a.faculty?.id??old.facultyId,faculty:a.faculty?.name??old.faculty};}); })
       .catch((e) => fail(failureKey(e)));
   }, []);
   useEffect(() => {
@@ -123,10 +124,14 @@ export function Account({
   }, [p.theme, user]);
   const label = lang === "uz" ? "Mening fanlarim" : lang === "ru" ? "Мои предметы" : "My subjects";
   const subjects: Row[] = schools.subjects.filter((s: Row) => s.faculty_id === p.facultyId);
+  const [program,setProgram]=useState("");
   const [manual,setManual] = useState<string>((p.personalSubjects ?? []).join("\n"));
   const curriculum: Row[] = (schools.curriculum ?? []).filter((s: Row) => s.faculty_id === p.facultyId);
   const localLabel = (uz:string,ru:string,en:string) => lang==="uz"?uz:lang==="ru"?ru:en;
+  const programmes = [...new Set<string>(curriculum.map(s=>s.program))];
+  const valid = completeAcademicProfile({...p,personalSubjects:manual.split(/\n/).map(x=>x.trim()).filter(Boolean)});
   async function submit(skip = false) {
+    if (welcome && !valid) { fail("badInput"); return; }
     wait(true);
     fail(undefined);
     try {
@@ -171,12 +176,13 @@ export function Account({
             {t("profile")}
           </a>
         )}
-        <section className="card">
+        <div className="account-banner"><img src="/library-study.webp" alt=""/><div><h1>{t(welcome?"welcome":"setupProfile")}</h1><p>{localLabel("Ta’lim profilingizni bir marta sozlang. Keyingi sinovlarda qayta tanlash shart emas.","Настройте учебный профиль один раз.","Set up your academic profile once.")}</p></div></div>
+        <section className="card academic-form">
           <div className="row">
-            <h1>{t(welcome ? "welcome" : "setupProfile")}</h1>
+            <h2>{localLabel("Ta’lim ma’lumotlari","Учебные данные","Academic details")}</h2>
             <Settings2 />
           </div>
-          <p>{t("optionalEdu")}</p>
+          <p>{localLabel("OTM, fakultet va fanlarni saqlang. Ro‘yxatda yo‘q ma’lumotni qo‘lda kiriting.","Сохраните вуз, факультет и предметы.","Save your institution, faculty and subjects.")}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -220,7 +226,7 @@ export function Account({
                 {t("uni")}
                 <select value={p.universityId || ""} onChange={(e) => {
                   const u = schools.universities.find((s: Row) => s.id === e.target.value);
-                  edit({ ...p, universityId: u?.id ?? null, university: u?.name ?? "", facultyId: null, faculty: "", subjectIds: [], curriculumIds: [] }); setManual("");
+                  edit({ ...p, universityId: u?.id ?? null, university: u?.name ?? "", facultyId: null, faculty: "", subjectIds: [], curriculumIds: [] }); setManual(""); setProgram("");
                 }}>
                   <option value="">{p.university || t("notSet")}</option>
                   {schools.universities.map((s: Row) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -230,7 +236,7 @@ export function Account({
                 {t("faculty")}
                 <select value={p.facultyId || ""} disabled={!p.universityId} onChange={(e) => {
                   const f = schools.faculties.find((s: Row) => s.id === e.target.value && s.university_id === p.universityId);
-                  edit({ ...p, facultyId: f?.id ?? null, faculty: f?.name ?? "", subjectIds: [], curriculumIds: [] }); setManual("");
+                  edit({ ...p, facultyId: f?.id ?? null, faculty: f?.name ?? "", subjectIds: [], curriculumIds: [] }); setManual(""); setProgram("");
                 }}>
                   <option value="">{p.faculty || t("notSet")}</option>
                   {schools.faculties.filter((f: Row) => f.university_id === p.universityId).map((f: Row) => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -242,19 +248,20 @@ export function Account({
               <input maxLength={200} value={p.faculty} onChange={e=>edit({...p,faculty:e.target.value})}/>
             </label>}
             {p.facultyId && <fieldset className="academic-subjects">
-              <legend>{label}</legend>
+              <legend>{label} · {localLabel("Test fanlari","Доступные тесты","Exam subjects")}</legend>
               {subjects.length ? subjects.map((s) => <label key={s.id}>
                 <input type="checkbox" checked={(p.subjectIds ?? []).includes(s.id)} onChange={(e) => {
                   const checked = e.target.checked;
                   edit((old: Row) => ({ ...old, subjectIds: checked ? [...new Set([...(old.subjectIds ?? []), s.id])] : (old.subjectIds ?? []).filter((id: string) => id !== s.id) }));
                 }} />
-                {s.name}
+                {s.name}{!s.ready&&<small>{t("comingSoon")}</small>}
               </label>) : <small>{t("noSubjects")}</small>}
             </fieldset>}
             {curriculum.length > 0 && <fieldset className="academic-subjects">
               <legend>{localLabel("Rasmiy o‘quv reja fanlari","Предметы учебного плана","Official curriculum subjects")}</legend>
               <small>{localLabel("Fanlar o‘quv dasturiga tegishli; hammasida test mavjud bo‘lmasligi mumkin.","Предметы учебного плана; тесты доступны не для всех.","Curriculum subjects; not all have tests yet.")}</small>
-              {curriculum.map(s=><label key={s.id}><input type="checkbox" checked={(p.curriculumIds??[]).includes(s.id)} onChange={e=>{const checked=e.target.checked;edit((old:Row)=>({...old,curriculumIds:checked?[...new Set([...(old.curriculumIds??[]),s.id])]:(old.curriculumIds??[]).filter((id:string)=>id!==s.id)}));}}/>{s.name} · {s.program}</label>)}
+              {programmes.length>1&&<label>{localLabel("Yo‘nalish","Направление","Program")}<select value={program} onChange={e=>setProgram(e.target.value)}><option value="">{localLabel("Barcha yo‘nalishlar","Все направления","All programs")}</option>{programmes.map(v=><option key={v}>{v}</option>)}</select></label>}
+              {curriculum.filter(s=>!program||s.program===program).map(s=><label key={s.id}><input type="checkbox" checked={(p.curriculumIds??[]).includes(s.id)} onChange={e=>{const checked=e.target.checked;edit((old:Row)=>({...old,curriculumIds:checked?[...new Set([...(old.curriculumIds??[]),s.id])]:(old.curriculumIds??[]).filter((id:string)=>id!==s.id)}));}}/>{s.name} · {s.program}</label>)}
             </fieldset>}
             {p.universityId && <label>{localLabel("Ro‘yxatda yo‘q fanlar (har satrga bittadan)","Другие предметы (по одному в строке)","Other subjects (one per line)")}
               <textarea value={manual} maxLength={4800} rows={3} onChange={e=>setManual(e.target.value)}/>
@@ -309,17 +316,9 @@ export function Account({
               ))}
             </div>
             <div className="actions">
-              <button disabled={busy}>{t("save")}</button>
-              {welcome && (
-                <button
-                  type="button"
-                  className="ghost"
-                  disabled={busy}
-                  onClick={() => submit(true)}
-                >
-                  {t("skip")}
-                </button>
-              )}
+              <button disabled={busy||(welcome&&!valid)}>{t("save")}</button>
+              {welcome&&!valid&&<small>{localLabel("Universitet, fakultet va kamida bitta fanni belgilang.","Выберите вуз, факультет и хотя бы один предмет.","Select an institution, faculty and at least one subject.")}</small>}
+
             </div>
           </form>
           {!welcome && user.role === "student" && (

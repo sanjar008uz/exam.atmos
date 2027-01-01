@@ -2,6 +2,7 @@ import { z } from "zod";
 import { deleteCookie } from "hono/cookie";
 import { check, type C } from "./core";
 import { mark } from "./exams";
+import { normalizeCatalogName } from "../src/catalogSearch";
 const text = z.string().trim().max(200);
 const schema = z.strictObject({
   displayName: text.min(1),
@@ -50,12 +51,20 @@ export async function update(c: C) {
       );
       check(rows.length === selected.length);
     }
+    let savedCurriculum: string[]=[];
     if (curriculum.length) {
-      const rows = await q("select id from academic_curriculum where faculty=$1 and id=any($2::uuid[])",facultyId,curriculum);
+      const rows = await q("select id,name from academic_curriculum where faculty=$1 and id=any($2::uuid[])",facultyId,curriculum);
       check(rows.length === curriculum.length);
+      savedCurriculum=rows.map(r=>r.name);
+    }
+    if(facultyId && (savedCurriculum.length || value.personalSubjects?.length)){
+      const names=new Set([...savedCurriculum,...(value.personalSubjects??[])].map(normalizeCatalogName));
+      const offerings=await q("select c.id,c.name from catalog c join subjects s on s.id=c.id where s.faculty=$1",facultyId);
+      for(const row of offerings)if(names.has(normalizeCatalogName(row.name))&&!selected.includes(row.id))selected.push(row.id);
+      check(selected.length<=200);
     }
     if (value.curriculumIds) value.curriculumIds=curriculum;
-    if (subjectIds) value.subjectIds = selected;
+    if (subjectIds || selected.length) value.subjectIds = selected;
     const [updated] = await q(
       "update users set preferences=$2::jsonb,updated_at=now() where id=$1 returning preferences",
       c.var.user.id, JSON.stringify(value),

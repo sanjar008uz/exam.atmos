@@ -359,3 +359,22 @@ test("search filters universities, faculties and subjects and clears between ste
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
 });
+
+
+test("saved academic profile skips institution and faculty on subsequent exam", async ({ page }) => {
+ await page.goto("/");
+ await page.getByText("DEMO sifatida kirish").click();
+ await page.getByLabel("Profil").click();
+ await page.locator(".moreSettings").click();
+ await page.getByLabel("Universitet",{exact:true}).selectOption({label:"TATU — Muhammad al-Xorazmiy nomidagi Toshkent axborot texnologiyalari universiteti"});
+ await page.getByLabel("Fakultet",{exact:true}).selectOption({label:"AKT sohasi Iqtisodiyot va Menejment"});
+ await page.getByRole("checkbox",{name:"Amaliy matematika",exact:true}).check();
+ await page.getByRole("button",{name:"Saqlash"}).click();
+ await page.getByRole("link",{name:"Bosh sahifa",exact:true}).click();
+ await expect(page.locator(".steps")).not.toContainText("Universitet");
+ await page.locator("button.line").filter({hasText:"Sessiya imtihoni"}).click();
+ await expect(page.getByRole("heading",{name:"Fanni tanlang"})).toBeVisible();
+ await expect(page.locator("button.line").filter({hasText:"Amaliy matematika"})).toBeVisible();
+ await page.reload();
+ await expect(page.locator(".steps")).not.toContainText("Universitet");
+});

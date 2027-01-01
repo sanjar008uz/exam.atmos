@@ -20,6 +20,10 @@ test("profile choices, pseudonymous traffic and administrator notifications", as
  assert.equal(saved.faculty,f.name);
  assert.deepEqual(saved.subjectIds,[s.id]);
  assert.deepEqual((await call("me",student)).preferences,saved);
+ const [[course]]=await db.batch([["insert into academic_curriculum(faculty,program,name,source) values($1,'Program',$2,'https://example.edu/plan') returning id",f.id,s.name]]);
+ const matched=await call("profile",student,{...preferences,subjectIds:[],curriculumIds:[course.id]},200,"PUT");
+ assert.deepEqual(matched.subjectIds,[s.id]);assert.deepEqual(matched.curriculumIds,[course.id]);
+
  const v={id:crypto.randomUUID(),source:"instagram",campaign:"promo_02"};
  await call("traffic","",v); await call("traffic","",v);
  await call("traffic","",{...v,id:crypto.randomUUID(),source:"telegram"});
@@ -28,7 +32,7 @@ test("profile choices, pseudonymous traffic and administrator notifications", as
  await call("traffic","",{...v,campaign:"x@example.com"},400);
  await call("admin/traffic","",undefined,401);await call("admin/traffic",student,undefined,403);
  const report=await call("admin/traffic",admin);
- assert.equal(report.metrics.sessions,2);assert.equal(report.metrics.anonymous,1);assert.equal(report.metrics.authenticated,1);
+ assert.equal(report.metrics.sessions,2);assert.equal(report.daily.reduce((n:number,r:any)=>n+r.sessions,0),2);assert.equal(report.metrics.anonymous,1);assert.equal(report.metrics.authenticated,1);
  assert.equal(report.hours.reduce((n:number,r:any)=>n+r.sessions,0),2);
  assert.equal(report.sources.find((r:any)=>r.source==="instagram").sessions,1);
  assert.ok(!JSON.stringify(report).includes(v.id));

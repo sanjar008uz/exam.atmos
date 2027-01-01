@@ -24,7 +24,7 @@ export async function visit(c: C) {
   return c.json({ok:true});
 }
 export async function summary(c: C) {
-  const [[metrics],sources,hours,campaigns] = await c.var.db.batch([
+  const [[metrics],sources,hours,campaigns,daily] = await c.var.db.batch([
     [`select count(*)::int sessions, count(*) filter(where not authenticated)::int anonymous,
        count(*) filter(where authenticated)::int authenticated,
        count(*) filter(where seen >= now()-interval '5 minutes')::int active,round(coalesce(avg(extract(epoch from seen-started)),0)/60,1)::float8 average_observed_minutes
@@ -37,7 +37,10 @@ export async function summary(c: C) {
     [`select source,campaign,count(*)::int sessions,count(*) filter(where authenticated)::int authenticated
        from traffic_sessions where started>=now()-interval '30 days' and campaign is not null
        group by source,campaign order by sessions desc limit 30`],
+    [`select (started at time zone 'Asia/Tashkent')::date::text as "day",count(*)::int sessions,
+     count(*) filter (where authenticated)::int authenticated,count(*) filter(where not authenticated)::int anonymous
+     from traffic_sessions where started>=now()-interval '30 days' group by 1 order by 1`],
   ]);
-  return c.json({metrics,sources,hours,campaigns});
+  return c.json({metrics,sources,hours,campaigns,daily});
 }
 
