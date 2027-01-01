@@ -32,7 +32,6 @@ import {
 } from "./i18n";
 import Setup from "./Setup";
 import Notifications from "./Notifications";
-import AcademicVisual from "./AcademicVisual";
 import { academicProfile, completeAcademicProfile } from "./academic";
 import { trackTraffic } from "./traffic";
 import { searchCatalog } from "./catalogSearch";
@@ -151,9 +150,8 @@ function Dashboard({
         <div className="hero-person">
           <div className="hero-greeting"><Avatar src={user.preferences?.photo || user.avatar} name={user.preferences?.displayName || user.name}/><div><small>{l("Shaxsiy kabinet","Личный кабинет","Your workspace")}</small><h1>{t("hello")}, {user.preferences?.displayName || user.name}!</h1></div></div>
           <p>{profile ? l("Ta’lim ma’lumotlaringiz va imtihon natijalaringiz.","Ваши данные и результаты экзаменов.","Your education details and exam results.") : l("Haqiqiy imtihon muhitida o‘zingizni sinab ko‘ring.","Подготовьтесь в условиях настоящего экзамена.","Practice in a realistic exam environment.")}</p>
-          <a className={profile?"hero-link moreSettings":"hero-link"} href={profile||needsProfile?"#settings":"#new-practice"} onClick={e=>{if(!profile&&!needsProfile){e.preventDefault();document.getElementById("new-practice")?.scrollIntoView({behavior:"smooth"});}}}>{profile||needsProfile?t("setupProfile"):l("Mashqni boshlash","Начать практику","Start practice")} <ArrowRight size={17}/></a>
         </div>
-        {!profile && <div className="hero-image"><img src="/exam-room.webp" alt={l("Imtihon xonasida talabalar","Студенты в экзаменационной аудитории","Students in an exam room")}/><AcademicVisual/></div>}
+          <a className={profile?"hero-link moreSettings":"hero-link"} href={profile||needsProfile?"#settings":"#new-practice"} onClick={e=>{if(!profile&&!needsProfile){e.preventDefault();document.getElementById("new-practice")?.scrollIntoView({behavior:"smooth"});}}}>{profile||needsProfile?t("setupProfile"):l("Mashqni boshlash","Начать практику","Start practice")} <ArrowRight size={17}/></a>
       </section>
       <section className="academic-strip">
         <div><span className="academic-icon"><Landmark/></span><div><small>{t("uni")}</small><strong>{academic.university?.name || prefs?.university || t("notSet")}</strong></div></div>
