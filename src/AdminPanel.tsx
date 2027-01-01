@@ -15,21 +15,25 @@ import {
   TrendingUp,
   UserRound,
   Users,
+  Bell,
 } from "lucide-react";
 import { useLanguage, type Key } from "./i18n";
 import { request, failureKey, type Row } from "./client";
 import ContentManager from "./Admin";
+import Notifications from "./Notifications";
 import "./admin.css";
 
-type Section = "overview" | "users" | "attempts" | "content";
+type Section = "overview" | "users" | "attempts" | "content" | "notifications";
 const nav = [
   ["overview", "adminOverview", LayoutDashboard],
   ["users", "users", Users],
   ["attempts", "adminExams", ClipboardList],
   ["content", "contentManager", BookOpen],
+  ["notifications", "adminPanel", Bell],
 ] as const;
 export default function AdminPanel() {
-  const { t } = useLanguage();
+  const { t,lang } = useLanguage();
+  const messages = lang === "uz" ? "Xabarlar" : lang === "ru" ? "Уведомления" : "Notifications";
   const [section, open] = useState<Section>("overview");
   return (
     <div className="admin-shell">
@@ -56,7 +60,7 @@ export default function AdminPanel() {
               onClick={() => open(id)}
             >
               <Icon />
-              {t(label)}
+              {id === "notifications" ? messages : t(label)}
             </button>
           ))}
         </nav>
@@ -65,11 +69,13 @@ export default function AdminPanel() {
         <div className="admin-title">
           <div>
             <small>{t("adminPanel")}</small>
-            <h1>{t(nav.find((n) => n[0] === section)![1])}</h1>
+            <h1>{section === "notifications" ? messages : t(nav.find((n) => n[0] === section)![1])}</h1>
           </div>
         </div>
         {section === "overview" ? (
-          <Analytics />
+          <><Analytics /><Traffic /></>
+        ) : section === "notifications" ? (
+          <Notifications admin />
         ) : section === "content" ? (
           <ContentManager />
         ) : (
@@ -524,4 +530,21 @@ function Records({ type }: { type: "users" | "attempts" }) {
       )}
     </section>
   );
+}
+
+function Traffic() {
+ const {lang,t}=useLanguage();
+ const {data,error,loading,reload}=useAdminData("admin/traffic");
+ const label=lang==="uz"?["Trafik · 30 kun","Tashrif seanslari","Akkauntsiz seanslar","Kirilgan seanslar","Oxirgi 5 daqiqa","Trafik manbalari","Faollik soatlari (Toshkent)","Kampaniyalar","Tab seanslari, noyob insonlar emas. Manba — birinchi tashrif."]:lang==="ru"?["Трафик · 30 дней","Сеансы","Анонимные сеансы","Сеансы с входом","Последние 5 минут","Источники","Активность по часам (Ташкент)","Кампании","Сеансы вкладок, не уникальные люди. Первый источник."]:["Traffic · 30 days","Visit sessions","Anonymous sessions","Signed-in sessions","Last 5 minutes","Traffic sources","Activity by hour (Tashkent)","Campaigns","Tab sessions, not unique people. First-touch attribution."];
+ if(!data)return <Loading {...{error,loading,reload}}/>;
+ const fmt=(n:number)=>Number(n).toLocaleString(lang);
+ const m=data.metrics;
+ const hours=Array.from({length:24},(_,hour)=>({hour,sessions:data.hours.find((r:Row)=>r.hour===hour)?.sessions??0}));
+ const max=Math.max(1,...hours.map(r=>r.sessions));
+ return <section className="card admin-chart"><div className="row"><h2>{label[0]}</h2><button className="ghost" onClick={reload}>{t("adminRefresh")}</button></div><small>{label[8]}</small>
+ <div className="metrics">{[m.sessions,m.anonymous,m.authenticated,m.active].map((v,i)=><div key={i}><small>{label[i+1]}</small><strong>{fmt(v)}</strong></div>)}</div>
+ <h3>{label[5]}</h3>{data.sources.map((r:Row)=><div key={r.source}><div className="row"><b>{r.source}</b><span>{fmt(r.sessions)} · {fmt(r.authenticated)}</span></div><div className="admin-track"><i style={{width:(m.sessions?100*r.sessions/m.sessions:0)+"%"}}/></div></div>)}
+ <h3>{label[6]}</h3><div className="traffic-hours">{hours.map(r=><div key={r.hour} title={r.hour+":00 · "+r.sessions}><i style={{height:(100*r.sessions/max)+"%"}}/><small>{r.hour%3===0?String(r.hour).padStart(2,"0"):""}</small></div>)}</div>
+ <h3>{label[7]}</h3>{data.campaigns.map((r:Row)=><div className="row" key={r.source+":"+r.campaign}><span>{r.source} · {r.campaign}</span><b>{fmt(r.sessions)}</b></div>)}
+ {!data.sources.length&&<p>{t("adminNoRecords")}</p>}</section>;
 }

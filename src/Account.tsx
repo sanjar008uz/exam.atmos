@@ -98,8 +98,11 @@ export function Account({
     displayName: user.name.slice(0, 200) || "Student",
     university: "",
     faculty: "",
+    universityId: null,
+    facultyId: null,
+    subjectIds: [],
     year: 0,
-    theme: "system",
+    theme: "light",
     photo: null,
     ...user.preferences,
   };
@@ -107,15 +110,17 @@ export function Account({
     [busy, wait] = useState(false),
     [error, fail] = useState<Key>(),
     [confirm, ask] = useState("");
-  const [schools, list] = useState<Row>({ universities: [], faculties: [] });
+  const [schools, list] = useState<Row>({ universities: [], faculties: [], subjects: [] });
   useEffect(() => {
     request("catalog")
       .then((c) => list(c))
-      .catch(() => {});
+      .catch((e) => fail(failureKey(e)));
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = p.theme;
   }, [p.theme, user]);
+  const label = lang === "uz" ? "Mening fanlarim" : lang === "ru" ? "Мои предметы" : "My subjects";
+  const subjects: Row[] = schools.subjects.filter((s: Row) => s.faculty_id === p.facultyId);
   async function submit(skip = false) {
     wait(true);
     fail(undefined);
@@ -206,33 +211,37 @@ export function Account({
                   ))}
                 </select>
               </label>
-              {(["university", "faculty"] as const).map((k) => (
-                <label key={k}>
-                  {t(k === "university" ? "uni" : "program")}
-                  <input
-                    maxLength={200}
-                    value={p[k]}
-                    list={k}
-                    onChange={(e) => edit({ ...p, [k]: e.target.value })}
-                  />
-                  <datalist id={k}>
-                    {[
-                      ...new Set<string>(
-                        (k === "university"
-                          ? schools.universities
-                          : schools.faculties.filter(
-                              (f: Row) =>
-                                !p.university || f.university === p.university,
-                            )
-                        ).map((s: Row) => s.name),
-                      ),
-                    ].map((v) => (
-                      <option key={v} value={v} />
-                    ))}
-                  </datalist>
-                </label>
-              ))}
+              <label>
+                {t("uni")}
+                <select value={p.universityId || ""} onChange={(e) => {
+                  const u = schools.universities.find((s: Row) => s.id === e.target.value);
+                  edit({ ...p, universityId: u?.id ?? null, university: u?.name ?? "", facultyId: null, faculty: "", subjectIds: [] });
+                }}>
+                  <option value="">{p.university || t("notSet")}</option>
+                  {schools.universities.map((s: Row) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              <label>
+                {t("faculty")}
+                <select value={p.facultyId || ""} disabled={!p.universityId} onChange={(e) => {
+                  const f = schools.faculties.find((s: Row) => s.id === e.target.value && s.university_id === p.universityId);
+                  edit({ ...p, facultyId: f?.id ?? null, faculty: f?.name ?? "", subjectIds: [] });
+                }}>
+                  <option value="">{p.faculty || t("notSet")}</option>
+                  {schools.faculties.filter((f: Row) => f.university_id === p.universityId).map((f: Row) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </label>
             </div>
+            {p.facultyId && <fieldset className="academic-subjects">
+              <legend>{label}</legend>
+              {subjects.length ? subjects.map((s) => <label key={s.id}>
+                <input type="checkbox" checked={(p.subjectIds ?? []).includes(s.id)} onChange={(e) => {
+                  const checked = e.target.checked;
+                  edit((old: Row) => ({ ...old, subjectIds: checked ? [...new Set([...(old.subjectIds ?? []), s.id])] : (old.subjectIds ?? []).filter((id: string) => id !== s.id) }));
+                }} />
+                {s.name}
+              </label>) : <small>{t("noSubjects")}</small>}
+            </fieldset>}
             <label>
               {t("photoUpload")} · JPG, PNG, WebP ≤ 5 MB
               <input

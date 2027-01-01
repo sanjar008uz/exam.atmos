@@ -1186,3 +1186,19 @@ progress::-moz-progress-bar {
     margin: 0;
   }
 }
+
+/* Academic profile: responsive accessible subject picker. */
+.academic-subjects { border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.academic-subjects legend { font-weight: 800; padding-inline: 6px; }
+.academic-subjects label { display: flex; align-items: center; gap: 10px; }
+.academic-subjects input[type=checkbox] { width: 18px; height: 18px; flex: none; accent-color: var(--blue); }
+
+.notification { padding-block:16px; border-top:1px solid var(--border); } .notification p { white-space:pre-wrap; } .traffic-hours { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); gap:3px; height:120px; } .traffic-hours div { display:flex; flex-direction:column; justify-content:flex-end; min-width:0; height:100%; } .traffic-hours i { display:block; background:var(--blue); border-radius:3px 3px 0 0; } .traffic-hours small { font-size:10px; min-height:16px; }
+
+/* Light-first visual refresh; existing explicit dark preference is preserved. */
+:root:not([data-dark]) { --page:#f6f8f7; --ink:#152e39; --muted:#536975; --border:#dce6e5; --light:#e6f1f4; --blue:#155e82; }
+:root:not([data-dark]) .landing { background:radial-gradient(ellipse at 90% 15%,#e1f0ed 0,transparent 44%),#f7faf9; }
+:root:not([data-dark]) .exam-photo { border:1px solid #d0e3e5; box-shadow: 0 24px 55px -24px #164c5855; }
+:root:not([data-dark]) .tile { background:linear-gradient(146deg,#f8ffff,#d8e9ef); color:#155e82; box-shadow:inset 0 1px 1px #fff,0 4px 10px #174a5811; }
+:root:not([data-dark]) .card { box-shadow:0 10px 34px -22px #214d5950; }
+@media(max-width:420px){header .wrap nav{gap:6px;flex-wrap:wrap;justify-content:flex-end;}header .wrap .account{width:36px;height:36px;}}

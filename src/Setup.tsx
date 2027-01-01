@@ -31,12 +31,8 @@ export default function Setup({
     [minutes, duration] = useState(Math.min(limits.minutes, 40)),
     [error, fail] = useState<Key>(),
     [id, changeId] = useState("");
-  const max = Math.min(
-    limits.count,
-    (!exam && topic
-      ? subject.topics.find((s: Row) => s.topic === topic)?.available
-      : subject.available) ?? 0,
-  );
+  // Request limits are a platform policy, not question bank size.
+  const max = limits.count;
   const rules = {
     currentMax: +maximum,
     current: +current,
@@ -248,7 +244,7 @@ export default function Setup({
               <option value="">{t("allTopics")}</option>
               {subject.topics.map((v: Row) => (
                 <option key={v.topic} value={v.topic}>
-                  {v.topic} ({v.available})
+                  {v.topic}
                 </option>
               ))}
             </select>

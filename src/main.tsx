@@ -20,6 +20,7 @@ import {
   BookOpen,
   Search,
   X,
+  Bell,
 } from "lucide-react";
 import { request, Failure, failureKey, type Row } from "./client";
 import {
@@ -30,6 +31,8 @@ import {
   type Key,
 } from "./i18n";
 import Setup from "./Setup";
+import Notifications from "./Notifications";
+import { trackTraffic } from "./traffic";
 import { searchCatalog } from "./catalogSearch";
 import Avatar from "./Avatar";
 import { Account, Overview } from "./Account";
@@ -62,7 +65,7 @@ function Dashboard({
   profile: boolean;
   retry: string;
 }) {
-  const { t, lang, name, count: questionCount } = useLanguage();
+  const { t, lang, name } = useLanguage();
   const [data, set] = useState<Row>(),
     [page, pageTo] = useState(0),
     [error, fail] = useState<Key>();
@@ -92,11 +95,14 @@ function Dashboard({
       t("pickSubject"),
       t("configure"),
     ];
-  const n = choices.length,
-    list: Row[] = data.subjects.filter((s: Row) =>
-      choices.every((v, i) => s[keys[i]] === v),
-    ),
-    subject = list[0];
+  const n = choices.length;
+  const prefs = user.preferences;
+  const quick = !!prefs?.facultyId && Array.isArray(prefs.subjectIds) && prefs.subjectIds.length > 0 && !retry;
+  const list: Row[] = data.subjects.filter((s: Row) =>
+    choices.every((v, i) => s[keys[i]] === v) &&
+    (!quick || (s.faculty_id === prefs.facultyId && prefs.subjectIds.includes(s.id))),
+  ); 
+  const subject = list[0];
   // The public directory is independent of the available question banks.
   const options: string[] =
     n === 0
@@ -118,9 +124,9 @@ function Dashboard({
     ? searchCatalog(options, search, name)
     : options;
   const ready = (v: string) =>
-    list.some((s) => s[keys[n]] === v && Number(s.available) > 0);
+    list.some((s) => s[keys[n]] === v && s.ready === true);
   const Icon = [ClipboardList, Landmark, GraduationCap, BookOpen][n];
-  const max = subject && Math.min(subject.available, data.limits.count);
+  const max = subject?.ready;
   const labels = [
     t("type"),
     t("uni"),
@@ -144,7 +150,7 @@ function Dashboard({
               {t("setupProfile")} →
             </a>
           ) : (
-            <p>{n ? t("continueSetup") : t("choose")}</p>
+            <p>{n ? t("continueSetup") : t("choose")} {quick && <a href="#settings">{t("setupProfile")}</a>}</p>
           )}
         </div>
       </section>
@@ -154,10 +160,10 @@ function Dashboard({
           <section className="card setup">
             <div className="row">
               <h2>{t("newTest")}</h2>
-              <span className="chip">{n + 1} / 5</span>
+              <span className="chip">{quick ? (n === 0 ? 1 : n === 3 ? 2 : 3) + " / 3" : (n + 1) + " / 5"}</span>
             </div>
             <ol className="steps" aria-label={t("steps")}>
-              {labels.map((label, i) => (
+              {labels.map((label, i) => quick && (i === 1 || i === 2) ? null : (
                 <li
                   key={label}
                   className={n >= i ? "reached" : ""}
@@ -177,7 +183,7 @@ function Dashboard({
                     fail(undefined);
                     if (review) confirm(false);
                     else {
-                      choose(choices.slice(0, -1));
+                      choose(quick && n === 3 ? [] : choices.slice(0, -1));
                       setSearch("");
                     }
                   }}
@@ -224,9 +230,9 @@ function Dashboard({
                 <button
                   className={n === 3 ? "line subject" : "line"}
                   key={v}
-                  disabled={n > 0 && !ready(v)}
+                  disabled={(n > 0 || quick) && !ready(v)}
                   onClick={() => {
-                    choose([...choices, v]);
+                    choose(quick && n === 0 ? [v, prefs.university, prefs.faculty] : [...choices, v]);
                     setSearch("");
                   }}
                 >
@@ -234,17 +240,7 @@ function Dashboard({
                     {n === 3 ? <SubjectIcon name={v} /> : <Icon />}
                   </span>
                   <span>{name(v)}</span>
-                  {n > 0 && !ready(v) ? (
-                    <small>{t("comingSoon")}</small>
-                  ) : (
-                    n === 3 && (
-                      <small>
-                        {questionCount(
-                          Number(list.find((s) => s.name === v)?.available),
-                        )}
-                      </small>
-                    )
-                  )}
+                  {(n > 0 || quick) && !ready(v) && <small>{t("comingSoon")}</small>}
                   <ChevronRight />
                 </button>
               ))
@@ -322,7 +318,7 @@ function Dashboard({
   );
 }
 function App() {
-  const { t, change } = useLanguage();
+  const { t, change, lang } = useLanguage();
   const [route, routeTo] = useState(location.hash.slice(1)),
     [user, set] = useState<Row | null>(),
     [local, mode] = useState(false),
@@ -353,8 +349,18 @@ function App() {
   useEffect(() => {
     if (user && route !== "settings")
       document.documentElement.dataset.theme =
-        user.preferences?.theme ?? "system";
+        user.preferences?.theme ?? "light";
   }, [user, route]);
+  useEffect(() => {
+    if (user === undefined || user?.role === "admin") return;
+    const visit = () => {
+      if (document.visibilityState === "visible") trackTraffic();
+    };
+    visit();
+    const timer = window.setInterval(visit, 180000);
+    document.addEventListener("visibilitychange", visit);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange",visit); };
+  }, [user]);
   if (user === undefined)
     return <main className="inner wrap">{t(error ?? "loading")}</main>;
 
@@ -382,6 +388,7 @@ function App() {
             </a>
             {local && <small className="demo">DEMO</small>}
             {user.role === "admin" && <a href="#admin">{t("admin")}</a>}
+            <a className="account" href="#notifications" aria-label={lang === "uz" ? "Xabarlar" : lang === "ru" ? "Уведомления" : "Notifications"}><Bell /></a>
             <a
               className="account"
               href="#profile"
@@ -416,6 +423,8 @@ function App() {
         <Suspense fallback={t("loading")}>
           {page === "exam" ? (
             <Exam id={id} />
+          ) : page === "notifications" ? (
+            <Notifications />
           ) : page === "admin" && user.role === "admin" ? (
             <Admin />
           ) : (

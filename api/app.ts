@@ -9,6 +9,8 @@ import * as exams from "./exams";
 import * as profile from "./profile";
 import * as admin from "./admin";
 import * as analytics from "./analytics";
+import * as traffic from "./traffic";
+import * as messages from "./notifications";
 export function app(database: (c: C) => DB, local = false) {
   const api = new Hono<Env>().basePath("/api");
   api.onError((e, c) => {
@@ -61,6 +63,7 @@ export function app(database: (c: C) => DB, local = false) {
   api.post("/auth/recover", passwordAuth.recover);
   api.get("/auth/google/start", auth.start);
   api.get("/auth/google/callback", auth.callback);
+  api.post("/traffic", traffic.visit);
   api.use("*", async (c, next) => {
     await auth.authenticate(c);
     await next();
@@ -70,16 +73,18 @@ export function app(database: (c: C) => DB, local = false) {
   api.put("/profile", profile.update);
   api.delete("/profile", profile.remove);
   api.get("/summary", profile.summary);
+  api.get("/notifications", messages.inbox);
+  api.post("/notifications/:id/read", messages.read);
   api.get("/catalog", async (c) => {
     const [examTypes, universities, faculties, subjects] = await c.var.db.batch(
       [
         ["select id,name from exam_types where active order by name"],
         ["select id,name from universities where active order by name"],
         [
-          "select f.id,f.name,u.name university from faculties f join universities u on u.id=f.university join faculty_definitions d on d.id=f.definition where f.active and u.active and d.active order by f.name",
+          "select f.id,f.name,u.id university_id,u.name university from faculties f join universities u on u.id=f.university join faculty_definitions d on d.id=f.definition where f.active and u.active and d.active order by f.name",
         ],
         [
-          "select c.*, coalesce((select json_agg(t) from (select topic,count(*)::int available from pool where subject=c.bank group by topic order by topic)t),'[]'::json) topics from catalog c order by name,id",
+          "select c.id,c.name,c.faculty,c.university,c.kind,s.faculty faculty_id,(c.available>0) ready,coalesce((select json_agg(t) from (select distinct topic from pool where subject=c.bank order by topic)t),'[]'::json) topics from catalog c join subjects s on s.id=c.id order by c.name,c.id",
         ],
       ],
     );
@@ -101,6 +106,9 @@ export function app(database: (c: C) => DB, local = false) {
     await next();
   });
   api.get("/admin/analytics", analytics.analytics);
+  api.get("/admin/traffic", traffic.summary);
+  api.get("/admin/notifications", messages.sent);
+  api.post("/admin/notifications", messages.publish);
   api.get("/admin/users", analytics.users);
   api.get("/admin/attempts", analytics.attempts);
   api.get("/admin/data", admin.overview);
