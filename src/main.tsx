@@ -112,9 +112,9 @@ function Dashboard({
   const prefs = user.preferences;
   const academic = academicProfile(prefs, data);
   const savedFaculty = academic.faculty;
-  const quick = !!savedFaculty && !retry && (!local || completeAcademicProfile(prefs));
+  const quick = !!academic.university && !!(savedFaculty || String(prefs?.faculty??"").trim()) && !retry && (!local || completeAcademicProfile(prefs));
   const configured = !!prefs?.universityId && !!(savedFaculty || prefs?.faculty);
-  const hasSavedSubjects = !!((prefs?.subjectIds?.length??0)+(prefs?.curriculumIds?.length??0)+(prefs?.personalSubjects?.length??0));
+  const hasSavedSubjects = !!((prefs?.subjectIds?.length??0)+(prefs?.sharedSubjectIds?.length??0)+(prefs?.curriculumIds?.length??0)+(prefs?.personalSubjects?.length??0));
   const available = hasSavedSubjects ? academic.selected : academic.offerings;
   const candidates = quick ? available : data.subjects;
   const list: Row[] = candidates.filter((s: Row) => choices.every((v, i) => s[keys[i]] === v));
@@ -190,7 +190,7 @@ function Dashboard({
               <h2>{t("newTest")}</h2>
               {!needsProfile&&!noOfferings&&<span className="chip">{quick ? (n === 0 ? 1 : n === 3 ? 2 : 3) + " / 3" : (n + 1) + " / 5"}</span>}
             </div>
-            {needsProfile ? <div className="setup-empty"><GraduationCap size={36}/><h3>{l("Avval ta’lim profilingizni sozlang","Сначала настройте учебный профиль","Set up your academic profile first")}</h3><p>{l("Universitet, fakultet va fanlarni bir marta saqlang. Keyingi safar faqat imtihon turini va fanini tanlaysiz.","Сохраните вуз, факультет и предметы один раз.","Save your institution, faculty and subjects once.")}</p><a className="btn" href="#settings">{t("setupProfile")} <ArrowRight/></a></div> : noOfferings ? <div className="setup-empty"><BookOpen size={36}/><h3>{l("Fanlaringiz uchun testlar hali tayyor emas","Тесты по вашим предметам пока недоступны","Tests for your subjects are not available yet")}</h3><p>{l("Profilingiz saqlangan. Yangi testlar qo‘shilganda bu yerda chiqadi.","Ваш профиль сохранён. Новые тесты появятся здесь.","Your profile is saved. New tests will appear here.")}</p><a href="#settings">{t("setupProfile")}</a></div> : <><ol className="steps" aria-label={t("steps")}>
+            {needsProfile ? <div className="setup-empty"><GraduationCap size={36}/><h3>{l("Avval ta’lim profilingizni sozlang","Сначала настройте учебный профиль","Set up your academic profile first")}</h3><p>{l("Universitet, fakultet va fanlarni bir marta saqlang. Keyingi safar faqat imtihon turini va fanini tanlaysiz.","Сохраните вуз, факультет и предметы один раз.","Save your institution, faculty and subjects once.")}</p><a className="btn" href="#settings">{t("setupProfile")} <ArrowRight/></a></div> : noOfferings ? <div className="setup-empty"><BookOpen size={36}/><h3>{l("Fanlaringiz uchun testlar hali tayyor emas","Тесты по вашим предметам пока недоступны","Tests for your subjects are not available yet")}</h3><p>{l("Profilingiz saqlangan. Sozlamalarda mavjud umumiy test fanlarini ham tanlashingiz mumkin.","Ваш профиль сохранён. В настройках можно выбрать общие тестовые предметы.","Your profile is saved. Choose available shared exam subjects in settings.")}</p><a href="#settings">{t("setupProfile")}</a></div> : <><ol className="steps" aria-label={t("steps")}>
               {labels.map((label, i) => quick && (i === 1 || i === 2) ? null : (
                 <li
                   key={label}
@@ -257,7 +257,7 @@ function Dashboard({
                   key={v}
                   disabled={(n > 0 || quick) && !ready(v)}
                   onClick={() => {
-                    choose(quick && n === 0 ? [v, savedFaculty!.university, savedFaculty!.name] : [...choices, v]);
+                    choose(quick && n === 0 ? [v, academic.university!.name, savedFaculty?.name ?? prefs.faculty] : [...choices, v]);
                     setSearch("");
                   }}
                 >
