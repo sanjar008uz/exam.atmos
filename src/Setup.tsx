@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, BookOpen, Timer } from "lucide-react";
 import { evaluate } from "../scoring";
 import { go, request, failureKey, type Row } from "./client";
@@ -6,20 +6,18 @@ import { useLanguage, type Key } from "./i18n";
 export default function Setup({
   subject,
   limits,
-  review,
-  confirm,
+  initialMode,
   busy,
   wait,
 }: {
   subject: Row;
   limits: Row;
-  review: boolean;
-  confirm: (v: boolean) => void;
+  initialMode?: "exam" | "practice";
   busy: boolean;
   wait: (v: boolean) => void;
 }) {
   const { t, lang } = useLanguage();
-  const [exam, mode] = useState(true),
+  const [exam, mode] = useState(initialMode !== "practice"),
     [timed, time] = useState(false),
     [topic, pick] = useState(""),
     [split, preset] = useState("50"),
@@ -29,8 +27,9 @@ export default function Setup({
     [target, aim] = useState(4),
     [total, count] = useState(1),
     [minutes, duration] = useState(Math.min(limits.minutes, 40)),
-    [error, fail] = useState<Key>(),
-    [id, changeId] = useState("");
+    [error, fail] = useState<Key>();
+  const inFlight = useRef(false);
+  const submission = useRef<{fingerprint:string;id:string} | undefined>(undefined);
   // Request limits are a platform policy, not question bank size.
   const max = limits.count;
   const rules = {
@@ -54,86 +53,37 @@ export default function Setup({
     +minimum >= 0 &&
     +minimum <= finalMax;
   async function start() {
+    if (inFlight.current || busy || (exam && !sufficient)) return;
+    const payload = {
+      subject: subject.id, total, minutes: exam || timed ? minutes : null,
+      mode: exam ? "exam" : "practice", topic: exam ? null : topic || null,
+      rules: exam ? rules : null,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (submission.current?.fingerprint !== fingerprint)
+      submission.current = { fingerprint, id: crypto.randomUUID() };
+    const id = submission.current.id;
+    inFlight.current = true;
     wait(true);
+    fail(undefined);
     try {
-      await request("attempts", {
-        id,
-        subject: subject.id,
-        total,
-        minutes: exam || timed ? minutes : null,
-        mode: exam ? "exam" : "practice",
-        topic: exam ? null : topic || null,
-        rules: exam ? rules : null,
-      });
-      go("exam/" + id);
+      const result = await request("attempts", { id, ...payload });
+      go("exam/" + result.id);
     } catch (e) {
       fail(failureKey(e));
+      inFlight.current = false;
       wait(false);
     }
   }
-  if (review)
-    return (
-      <>
-        <dl className="summary">
-          <div>
-            <dt>{t(exam ? "exam" : "practice")}</dt>
-            <dd>
-              {total} ·{" "}
-              {exam || timed ? minutes + " " + t("mins") : t("unlimited")}
-            </dd>
-          </div>
-          {!exam && topic && (
-            <div>
-              <dt>{t("topic")}</dt>
-              <dd>{topic}</dd>
-            </div>
-          )}
-          {exam && (
-            <>
-              <div>
-                <dt>{t("current")}</dt>
-                <dd>
-                  {current} / {maximum}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("final")}</dt>
-                <dd>{finalMax}</dd>
-              </div>
-              <div>
-                <dt>{t("minimum")}</dt>
-                <dd>{+minimum}</dd>
-              </div>
-              <div>
-                <dt>{t("target")}</dt>
-                <dd>{target}</dd>
-              </div>
-            </>
-          )}
-          <div>
-            <dt>{t("perAnswer")}</dt>
-            <dd>
-              {fmt(exam ? finalMax / total : limits.points)} {t("points")}
-            </dd>
-          </div>
-        </dl>
-        <p>{t(exam ? "realHint" : "practiceHint")}</p>
-        <button disabled={busy} onClick={start}>
-          {t("start")} <ArrowRight />
-        </button>
-        {error && <p role="alert">{t(error)}</p>}
-      </>
-    );
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         if (exam && !sufficient) return;
-        changeId(crypto.randomUUID());
-        fail(undefined);
-        confirm(true);
+        void start();
       }}
     >
+      <fieldset className="setup-fields" disabled={busy}>
       <div className="seg modes">
         <button type="button" aria-pressed={exam} onClick={() => mode(true)}>
           <Timer />
@@ -303,9 +253,12 @@ export default function Setup({
           </small>
         </div>
       )}
-      <button>
-        {t("check")} <ArrowRight />
+      <button type="submit" disabled={busy}>
+        {t(busy ? "loading" : "start")} <ArrowRight />
       </button>
+      </fieldset>
+      {error && <p role="alert">{t(error)}</p>}
     </form>
   );
 }
+
