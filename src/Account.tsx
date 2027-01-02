@@ -89,10 +89,12 @@ export function Account({
   user,
   welcome,
   save,
+  embedded = false,
 }: {
   user: Row;
   welcome: boolean;
   save: (v: Row) => void;
+  embedded?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const initial = {
@@ -163,20 +165,20 @@ export function Account({
   }
   return (
     <>
-      <header>
+      {!embedded && <header>
         <div className="wrap row">
           <Logo />
           <LanguagePicker />
         </div>
-      </header>
-      <main className="inner wrap accountPage">
+      </header>}
+      <div className={embedded ? "studio-settings accountPage" : "inner wrap accountPage"}>
         {!welcome && (
           <a href="#profile" className="actions">
             <ArrowLeft size={18} />
             {t("profile")}
           </a>
         )}
-        <div className="account-banner"><img src="/library-study.webp" alt=""/><div><h1>{t(welcome?"welcome":"setupProfile")}</h1><p>{localLabel("Ta’lim profilingizni bir marta sozlang. Keyingi sinovlarda qayta tanlash shart emas.","Настройте учебный профиль один раз.","Set up your academic profile once.")}</p></div></div>
+        <div className="studio-account-heading"><div><h1>{t(welcome?"welcome":"setupProfile")}</h1><p>{localLabel("Ta’lim profilingizni bir marta sozlang. Keyingi sinovlarda qayta tanlash shart emas.","Настройте учебный профиль один раз.","Set up your academic profile once.")}</p></div></div>
         <section className="card academic-form">
           <div className="row">
             <h2>{localLabel("Ta’lim ma’lumotlari","Учебные данные","Academic details")}</h2>
@@ -340,8 +342,8 @@ export function Account({
           )}
           {error && <p role="alert">{t(error)}</p>}
         </section>
-      </main>
-      <Footer />
+      </div>
+      {!embedded && <Footer />}
     </>
   );
 }
