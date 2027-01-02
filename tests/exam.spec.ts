@@ -4,6 +4,7 @@ for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto("/");
     await page.getByText("DEMO sifatida kirish").click();
+    await page.getByRole("link", {name:"Imtihonlar", exact:true}).click();
     for (const value of [
       "Sessiya imtihoni",
       "TATU",
@@ -18,7 +19,6 @@ for (const width of [1280, 375]) {
     }
     await page.getByLabel("Savollar soni").fill("2");
     await page.locator("input[name=coursework]").fill("35");
-    await page.getByText("Tekshirish", { exact: true }).click();
     await page.getByRole("button", { name: "Boshlash" }).click();
     await expect(page.getByText("Saqlandi", { exact: true })).toBeVisible();
     await page.context().setOffline(true);
@@ -143,6 +143,7 @@ test("switch languages without losing the exam or the answer", async ({
   const language = page.locator(".language select");
   await language.selectOption("ru");
   await page.getByText("Войти в деморежим").click();
+  await page.getByRole("link", {name:"Экзамены", exact:true}).click();
   for (const label of [
     "Сессионный экзамен",
     "ТУИТ",
@@ -155,7 +156,6 @@ test("switch languages without losing the exam or the answer", async ({
   await page.locator("input[name=coursework]").fill("35");
   await language.selectOption("en");
   await expect(page.getByLabel("Number of questions")).toHaveValue("2");
-  await page.getByRole("button", { name: "Review" }).click();
   await page.getByRole("button", { name: "Start" }).click();
   const answer = page.locator(".option").first();
   await answer.click();
@@ -191,6 +191,7 @@ test("untimed practice and profile settings at phone width", async ({
   ).toBeVisible();
   await page.locator(".logo").click();
   await page.getByText("DEMO sifatida kirish").click();
+  await page.getByRole("link", {name:"Imtihonlar", exact:true}).click();
   for (const v of [
     "Sessiya imtihoni",
     "TATU",
@@ -199,7 +200,6 @@ test("untimed practice and profile settings at phone width", async ({
   ])
     await page.locator("button.line").filter({ hasText: v }).first().click();
   await page.getByRole("button", { name: "Erkin mashq" }).click();
-  await page.getByText("Tekshirish", { exact: true }).click();
   await page.getByRole("button", { name: "Boshlash" }).click();
   await expect(page.getByText("Vaqt cheklanmagan")).toBeVisible();
   await page.locator(".option").first().click();
@@ -221,10 +221,10 @@ test("untimed practice and profile settings at phone width", async ({
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "Saqlash" }).click();
-  await expect(page.locator(".welcome")).toContainText("Demo Example");
+  await expect(page.locator(".studio-greeting")).toContainText("Demo Example");
   await expect(page.locator("html")).toHaveAttribute("data-dark", "");
   await page.reload();
-  await expect(page.locator(".welcome")).toContainText("Demo Example");
+  await expect(page.locator(".studio-greeting")).toContainText("Demo Example");
   await expect(page.locator("html")).toHaveAttribute("data-dark", "");
 });
 
@@ -235,7 +235,7 @@ test("personal greeting and avatar remain visible at every width in three langua
   await page.getByText("DEMO sifatida kirish").click();
   await page.getByLabel("Profil").click();
   await expect(
-    page.locator(".personal-heading .personal-avatar"),
+    page.locator(".studio-profile-head .personal-avatar"),
   ).toBeVisible();
   await page.locator(".moreSettings").click();
   await page.getByLabel("Ism va familiya").fill("Sanjar Example");
@@ -248,25 +248,25 @@ test("personal greeting and avatar remain visible at every width in three langua
   );
   await expect(page.locator(".identity .personal-avatar")).toBeVisible();
   await page.getByRole("button", { name: "Saqlash" }).click();
-  await expect(page.locator(".welcome h1")).toContainText("Sanjar Example");
+  await expect(page.locator(".studio-greeting h1")).toContainText("Sanjar Example");
   for (const [lang, greeting] of [
     ["uz", "Salom"],
     ["ru", "Здравствуйте"],
     ["en", "Hello"],
   ]) {
     await page.locator(".language select").selectOption(lang);
-    await expect(page.locator(".welcome h1")).toHaveText(
+    await expect(page.locator(".studio-greeting h1")).toHaveText(
       greeting + ", Sanjar Example!",
     );
     for (const width of [320, 390, 768, 1366]) {
       await page.setViewportSize({ width, height: 820 });
-      await expect(page.locator(".personal-avatar")).toBeVisible();
+      await expect(page.locator(".studio-profile-head .personal-avatar")).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       expect(
         await page
-          .locator(".personal-heading")
+          .locator(".studio-profile-head")
           .evaluate((e) => getComputedStyle(e, "::before").backgroundImage),
       ).toBe("none");
     }
@@ -336,6 +336,7 @@ test("search filters universities, faculties and subjects and clears between ste
   await page.setViewportSize({ width: 375, height: 820 });
   await page.goto("/");
   await page.getByText("DEMO sifatida kirish").click();
+  await page.getByRole("link", {name:"Imtihonlar", exact:true}).click();
   await page.getByRole("button", { name: "Sessiya imtihoni" }).click();
   const box = page.getByRole("searchbox");
   await expect(box).toHaveAccessibleName("OTM nomini qidiring");
@@ -370,11 +371,32 @@ test("saved academic profile skips institution and faculty on subsequent exam", 
  await page.getByLabel("Fakultet",{exact:true}).selectOption({label:"AKT sohasi Iqtisodiyot va Menejment"});
  await page.getByRole("checkbox",{name:"Amaliy matematika",exact:true}).check();
  await page.getByRole("button",{name:"Saqlash"}).click();
- await page.getByRole("link",{name:"Bosh sahifa",exact:true}).click();
+ await page.getByRole("link",{name:"Imtihonlar",exact:true}).click();
  await expect(page.locator(".steps")).not.toContainText("Universitet");
  await page.locator("button.line").filter({hasText:"Sessiya imtihoni"}).click();
  await expect(page.getByRole("heading",{name:"Fanni tanlang"})).toBeVisible();
  await expect(page.locator("button.line").filter({hasText:"Amaliy matematika"})).toBeVisible();
  await page.reload();
  await expect(page.locator(".steps")).not.toContainText("Universitet");
+});
+
+test("Studio mobile nav remains fixed and highlights only the current section", async ({page}) => {
+  await page.setViewportSize({width:375,height:740});
+  await page.goto("/");
+  await page.getByText("DEMO sifatida kirish").click();
+  const nav = page.locator(".studio-nav");
+  const home = nav.getByRole("link",{name:"Bosh sahifa",exact:true});
+  const exams = nav.getByRole("link",{name:"Imtihonlar",exact:true});
+  await expect(home).toHaveAttribute("aria-current","page");
+  await expect(exams).not.toHaveAttribute("aria-current","page");
+  const initial = await nav.boundingBox();
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  const final = await nav.boundingBox();
+  expect(Math.abs(initial!.y-final!.y)).toBeLessThan(1);
+  expect(Math.abs(final!.y+final!.height-740)).toBeLessThan(1);
+  await exams.click();
+  await expect(exams).toHaveAttribute("aria-current","page");
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  await nav.getByRole("link",{name:"Natijalar",exact:true}).click();
+  await expect(nav.getByRole("link",{name:"Natijalar",exact:true})).toHaveAttribute("aria-current","page");
 });
