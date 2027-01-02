@@ -21,6 +21,9 @@ import {
   Search,
   X,
   Bell,
+  House,
+  Timer,
+  LayoutDashboard,
 } from "lucide-react";
 import { request, Failure, failureKey, type Row } from "./client";
 import {
@@ -44,6 +47,7 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import "./phase.css";
 import "./redesign.css";
+import "./studio.css";
 const hasLanguage = languageChosen();
 const Exam = lazy(() => import("./Exam"));
 const Admin = lazy(() => import("./AdminPanel"));
@@ -60,21 +64,26 @@ function SubjectIcon({ name }: { name: string }) {
 }
 function Dashboard({
   user,
-  profile,
+  section,
+  initialMode,
   retry,
   local,
 }: {
   user: Row;
-  profile: boolean;
+  section: "home" | "exams" | "results" | "profile";
+  initialMode?: "exam" | "practice";
   retry: string;
   local: boolean;
 }) {
   const { t, lang, name } = useLanguage();
+  const profile = section === "profile";
+  const results = section === "results";
+  const home = section === "home";
+  const exams = section === "exams";
   const [data, set] = useState<Row>(),
     [page, pageTo] = useState(0),
     [error, fail] = useState<Key>();
   const [choices, choose] = useState<string[]>([]),
-    [review, confirm] = useState(false),
     [search, setSearch] = useState(""),
     [busy, wait] = useState(false);
 
@@ -146,23 +155,36 @@ function Dashboard({
   ];
   return (
     <>
-      <section className={profile ? "welcome personal-heading profile-hero" : "welcome personal-heading study-hero"}>
-        <div className="hero-person">
-          <div className="hero-greeting"><Avatar src={user.preferences?.photo || user.avatar} name={user.preferences?.displayName || user.name}/><div><small>{l("Shaxsiy kabinet","Личный кабинет","Your workspace")}</small><h1>{t("hello")}, {user.preferences?.displayName || user.name}!</h1></div></div>
-          <p>{profile ? l("Ta’lim ma’lumotlaringiz va imtihon natijalaringiz.","Ваши данные и результаты экзаменов.","Your education details and exam results.") : l("Haqiqiy imtihon muhitida o‘zingizni sinab ko‘ring.","Подготовьтесь в условиях настоящего экзамена.","Practice in a realistic exam environment.")}</p>
-        </div>
-          <a className={profile?"hero-link moreSettings":"hero-link"} href={profile||needsProfile?"#settings":"#new-practice"} onClick={e=>{if(!profile&&!needsProfile){e.preventDefault();document.getElementById("new-practice")?.scrollIntoView({behavior:"smooth"});}}}>{profile||needsProfile?t("setupProfile"):l("Mashqni boshlash","Начать практику","Start practice")} <ArrowRight size={17}/></a>
-      </section>
-      <section className="academic-strip">
+      {home ? <>
+        <section className="studio-greeting">
+          <h1>{t("hello")}, {user.preferences?.displayName || user.name}!</h1>
+          <p>{l("Bugungi tayyorgarlikni boshlang.","Начните сегодняшнюю подготовку.","Start today's preparation.")}</p>
+        </section>
+        <section className="exam-launch">
+          <div className="exam-launch-copy">
+            <span><ClipboardList/> {l("Imtihonlar","Экзамены","Exams")}</span>
+            <h2>{l("Imtihonni boshlang","Начните экзамен","Start an exam")}</h2>
+            <p>{l("Fan va imtihon turini tanlang. Akademik profilingiz saqlanadi.","Выберите предмет и режим. Ваш учебный профиль сохранён.","Choose a subject and exam mode. Your academic profile stays saved.")}</p>
+          </div>
+          <div className="exam-launch-options">
+            <a href="#exams/practice"><span className="launch-icon"><BookOpen/></span><span><strong>{t("practice")}</strong><small>{l("Erkin vaqt va tushuntirishlar","Свободное время и объяснения","Flexible time and explanations")}</small></span><ChevronRight/></a>
+            <a href="#exams/real"><span className="launch-icon"><Timer/></span><span><strong>{t("exam")}</strong><small>{l("Vaqt chegarasi bilan sinov","Испытание с ограничением времени","Timed exam simulation")}</small></span><ChevronRight/></a>
+          </div>
+        </section>
+      </> : <section className="studio-greeting">
+        {profile ? <div className="studio-profile-head"><Avatar src={user.preferences?.photo || user.avatar} name={user.preferences?.displayName || user.name}/><div><h1>{t("hello")}, {user.preferences?.displayName || user.name}!</h1><p>{l("Ta’lim ma’lumotlaringiz va profil sozlamalari.","Ваши учебные данные и настройки.","Your education and profile settings.")}</p></div><a className="moreSettings btn" href="#settings">{t("setupProfile")}</a></div>
+        : <><h1>{results ? l("Natijalar","Результаты","Results") : l("Imtihonlar","Экзамены","Exams")}</h1><p>{results ? l("Tayyorgarlik natijalari va imtihonlar tarixi.","Результаты подготовки и история экзаменов.","Track your preparation and exam history.") : l("Profilingizga saqlangan fanlar bo‘yicha tayyorlaning.","Готовьтесь по сохранённым предметам.","Prepare using subjects saved in your profile.")}</p></>}
+      </section>}
+      {!results && <section className="academic-strip">
         <div><span className="academic-icon"><Landmark/></span><div><small>{t("uni")}</small><strong>{academic.university?.name || prefs?.university || t("notSet")}</strong></div></div>
         <div><span className="academic-icon"><GraduationCap/></span><div><small>{t("faculty")}</small><strong>{savedFaculty?.name || prefs?.faculty || t("notSet")}</strong></div></div>
         <div><span className="academic-icon"><BookOpen/></span><div><small>{l("Mening fanlarim","Мои предметы","My subjects")}</small><strong>{academic.selected.length || academic.savedCurriculum.length || academic.personal.length ? l("Saqlangan","Сохранены","Saved") : t("notSet")}</strong></div></div>
         <a href="#settings" className="academic-edit">{l("Tahrirlash","Изменить","Edit")} <ChevronRight size={16}/></a>
-      </section>
-      {(profile||noOfferings) && <section className="card profile-courses"><h2>{l("Mening fanlarim","Мои предметы","My subjects")}</h2><div className="course-tags">{[...new Set([...academic.selected.map(s=>s.name),...academic.savedCurriculum.map(s=>s.name),...academic.personal])].map((n:string)=><span key={n}>{n}</span>)}</div>{!academic.selected.length&&!academic.savedCurriculum.length&&!academic.personal.length&&<p>{l("Profilingizda fanlarni belgilang.","Выберите предметы в профиле.","Choose your subjects in your profile.")}</p>}</section>}
-      {profile && <Overview />}
-      <div className={profile ? "profile" : "workspace"}>
-        {!profile && (
+      </section>}
+      {(profile||exams&&noOfferings) && <section className="card profile-courses"><h2>{l("Mening fanlarim","Мои предметы","My subjects")}</h2><div className="course-tags">{[...new Set([...academic.selected.map(s=>s.name),...academic.savedCurriculum.map(s=>s.name),...academic.personal])].map((n:string)=><span key={n}>{n}</span>)}</div>{!academic.selected.length&&!academic.savedCurriculum.length&&!academic.personal.length&&<p>{l("Profilingizda fanlarni belgilang.","Выберите предметы в профиле.","Choose your subjects in your profile.")}</p>}</section>}
+      {(home || results || profile) && <Overview />}
+      <div className={exams ? "workspace studio-exam-grid" : "profile"}>
+        {exams && (
           <section className="card setup" id="new-practice">
             <div className="row">
               <h2>{t("newTest")}</h2>
@@ -180,18 +202,15 @@ function Dashboard({
               ))}
             </ol>
             <div className="row">
-              <h3 aria-live="polite">{review ? t("review") : titles[n]}</h3>
+              <h3 aria-live="polite">{titles[n]}</h3>
               {n > 0 && (
                 <button
                   disabled={busy}
                   className="quiet back"
                   onClick={() => {
                     fail(undefined);
-                    if (review) confirm(false);
-                    else {
-                      choose(quick && n === 3 ? [] : choices.slice(0, -1));
-                      setSearch("");
-                    }
+                    choose(quick && n === 3 ? [] : choices.slice(0, -1));
+                    setSearch("");
                   }}
                 >
                   <ArrowLeft /> {t("back")}
@@ -257,8 +276,7 @@ function Dashboard({
                 {...{
                   subject,
                   limits: data.limits,
-                  review,
-                  confirm,
+                  initialMode,
                   busy,
                   wait,
                 }}
@@ -269,7 +287,7 @@ function Dashboard({
         )}
         <section className="card history">
           <div className="row">
-            <h2>{profile ? t("history") : t("recent")}</h2>
+            <h2>{results || profile ? t("history") : t("recent")}</h2>
             <History />
           </div>
           {!data.history.length && (
@@ -281,7 +299,7 @@ function Dashboard({
               <small>{t("emptyHint")}</small>
             </div>
           )}
-          {data.history.slice(0, profile ? 10 : 3).map((a: Row) => (
+          {data.history.slice(0, results || profile ? 10 : 3).map((a: Row) => (
             <a className="record row" key={a.id} href={"#exam/" + a.id}>
               <div>
                 <b>{name(a.name)}</b>
@@ -302,7 +320,7 @@ function Dashboard({
               </span>
             </a>
           ))}
-          {profile ? (
+          {results || profile ? (
             <div className="actions">
               {page > 0 && (
                 <button className="ghost" onClick={() => pageTo(page - 1)}>
@@ -314,7 +332,7 @@ function Dashboard({
               )}
             </div>
           ) : (
-            <a className="more" href="#profile">
+            <a className="more" href="#results">
               {t("all")} <ArrowRight />
             </a>
           )}
@@ -373,73 +391,58 @@ function App() {
   const [page, id] = route.split("/");
   if (information.includes(page)) return <Info page={page} />;
   if (!user) return <Landing local={local} />;
-  if (page === "settings" || (!local && user.role === "student" && !completeAcademicProfile(user.preferences) && !["exam","notifications","profile"].includes(page)))
+  if (!local && user.role === "student" && !completeAcademicProfile(user.preferences) && !["exam","notifications","profile"].includes(page))
     return (
       <Account
         user={user}
-        welcome={page !== "settings" && !completeAcademicProfile(user.preferences)}
+        welcome={!completeAcademicProfile(user.preferences)}
         save={set}
       />
     );
 
+  const label = (uz:string,ru:string,en:string) => lang==="uz"?uz:lang==="ru"?ru:en;
+  const active = page === "exam" || page === "retry" ? "exams" : page === "settings" ? "profile" : ["exams","results","notifications","profile","admin"].includes(page) ? page : "home";
+  const navItems = [
+    { id:"home", href:"#", name:t("home"), Icon:House },
+    { id:"exams", href:"#exams", name:label("Imtihonlar","Экзамены","Exams"), Icon:ClipboardList },
+    { id:"results", href:"#results", name:label("Natijalar","Результаты","Results"), Icon:ChartNoAxesCombined },
+    { id:"notifications", href:"#notifications", name:label("Xabarlar","Уведомления","Notifications"), Icon:Bell },
+    { id:"profile", href:"#profile", name:t("profile"), Icon:UserRound },
+    ...(user.role === "admin" ? [{id:"admin",href:"#admin",name:t("admin"),Icon:LayoutDashboard}] : []),
+  ];
   return (
-    <>
-      <header>
-        <div className="wrap row">
-          <Logo />
-          <nav>
-            <LanguagePicker />
-            <a className="home" href="#">
-              {t("home")}
-            </a>
-            {local && <small className="demo">DEMO</small>}
-            {user.role === "admin" && <a href="#admin">{t("admin")}</a>}
-            <a className="account" href="#notifications" aria-label={lang === "uz" ? "Xabarlar" : lang === "ru" ? "Уведомления" : "Notifications"}><Bell /></a>
-            <a
-              className="account"
-              href="#profile"
-              aria-label={t("profile")}
-              title={t("profile")}
-            >
-              <UserRound />
-            </a>
-            <button
-              className="quiet"
-              title={t("logout")}
-              aria-label={t("logout")}
-              onClick={async () => {
-                try {
-                  await request("auth/logout", {});
-                  location.replace("/");
-                  location.reload();
-                } catch (e) {
-                  alert(t(failureKey(e)));
-                }
-              }}
-            >
-              <LogOut />
-            </button>
-          </nav>
-        </div>
-      </header>
-      <main
-        className={"inner wrap " + (page === "admin" ? "admin" : "")}
-        key={route}
-      >
-        <Suspense fallback={t("loading")}>
-          {page === "exam" ? (
-            <Exam id={id} />
-          ) : page === "notifications" ? (
-            <Notifications />
-          ) : page === "admin" && user.role === "admin" ? (
-            <Admin />
-          ) : (
-            <Dashboard profile={page === "profile"} retry={id} user={user} local={local} />
-          )}
-        </Suspense>
-      </main>
-      {page !== "exam" && <Footer />}
-    </>
+    <div className="studio-shell">
+      <nav className="studio-nav" aria-label={label("Asosiy navigatsiya","Основная навигация","Main navigation")}>
+        <div className="studio-nav-brand"><Logo/></div>
+        {navItems.map(({id,href,name,Icon}) => <a key={id} href={href} aria-label={name} aria-current={active===id?"page":undefined} title={name}><Icon aria-hidden="true"/><span>{name}</span></a>)}
+      </nav>
+      <div className="studio-main">
+        <header className="studio-topbar">
+          <div className="wrap row">
+            <div className="studio-brand"><Logo/><strong>Exam Atmos</strong></div>
+            <div className="studio-top-actions">
+              {page !== "settings" && <LanguagePicker />}
+              {local && <small className="demo">DEMO</small>}
+              <a className="studio-avatar-link" href="#profile" aria-label={label("Mening profilim","Мой профиль","My profile")}><Avatar src={user.preferences?.photo || user.avatar} name={user.preferences?.displayName || user.name}/></a>
+              <button className="quiet studio-logout" title={t("logout")} aria-label={t("logout")} onClick={async () => {
+                try { await request("auth/logout", {}); location.replace("/"); location.reload(); }
+                catch (e) { alert(t(failureKey(e))); }
+              }}><LogOut/></button>
+            </div>
+          </div>
+        </header>
+        <main className={"inner wrap studio-content " + (page === "admin" ? "admin" : "")} key={route}>
+          <Suspense fallback={t("loading")}>
+            {page === "exam" ? <Exam id={id} />
+              : page === "settings" ? <Account user={user} welcome={false} save={set} embedded />
+              : page === "notifications" ? <Notifications />
+              : page === "admin" && user.role === "admin" ? <Admin />
+              : <Dashboard section={page==="profile"?"profile":page==="results"?"results":page==="exams"||page==="retry"?"exams":"home"} initialMode={page==="exams"?(id==="practice"?"practice":"exam"):undefined} retry={page==="retry"?id:""} user={user} local={local} />}
+          </Suspense>
+        </main>
+        {page !== "exam" && <Footer />}
+      </div>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(
