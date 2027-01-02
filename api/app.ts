@@ -11,6 +11,7 @@ import * as admin from "./admin";
 import * as analytics from "./analytics";
 import * as traffic from "./traffic";
 import * as messages from "./notifications";
+import { sharedCatalogSQL } from "./shared";
 export function app(database: (c: C) => DB, local = false) {
   const api = new Hono<Env>().basePath("/api");
   api.onError((e, c) => {
@@ -76,7 +77,7 @@ export function app(database: (c: C) => DB, local = false) {
   api.get("/notifications", messages.inbox);
   api.post("/notifications/:id/read", messages.read);
   api.get("/catalog", async (c) => {
-    const [examTypes, universities, faculties, subjects, curriculum] = await c.var.db.batch(
+    const [examTypes, universities, faculties, subjects, curriculum, sharedSubjects, blockedShared] = await c.var.db.batch(
       [
         ["select id,name from exam_types where active order by name"],
         ["select id,name from universities where active order by name"],
@@ -84,9 +85,11 @@ export function app(database: (c: C) => DB, local = false) {
           "select f.id,f.name,u.id university_id,u.name university,f.academic_source from faculties f join universities u on u.id=f.university join faculty_definitions d on d.id=f.definition where f.active and u.active and d.active order by f.name",
         ],
         [
-          "select c.id,c.name,c.faculty,c.university,c.kind,s.faculty faculty_id,(c.available>0) ready,coalesce((select json_agg(t) from (select distinct topic from pool where subject=c.bank order by topic)t),'[]'::json) topics from catalog c join subjects s on s.id=c.id order by c.name,c.id",
+          "select c.id,c.name,c.faculty,c.university,c.kind,s.faculty faculty_id,s.definition definition_id,s.kind kind_id,(c.available>0) ready,coalesce((select json_agg(t) from (select distinct topic from pool where subject=c.bank order by topic)t),'[]'::json) topics from catalog c join subjects s on s.id=c.id order by c.name,c.id",
         ],
         ["select a.id,a.faculty faculty_id,a.program,a.name,a.source from academic_curriculum a join faculties f on f.id=a.faculty join universities u on u.id=f.university join faculty_definitions d on d.id=f.definition where f.active and u.active and d.active order by a.program,a.name"],
+        [sharedCatalogSQL],
+        ["select faculty faculty_id,definition definition_id,kind kind_id from subjects where not active"],
       ],
     );
     return c.json({
@@ -96,6 +99,8 @@ export function app(database: (c: C) => DB, local = false) {
       faculties,
       subjects,
       curriculum,
+      sharedSubjects,
+      blockedShared,
     });
   });
   api.get("/history", exams.history);
