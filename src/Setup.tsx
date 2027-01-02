@@ -55,7 +55,7 @@ export default function Setup({
   async function start() {
     if (inFlight.current || busy || (exam && !sufficient)) return;
     const payload = {
-      subject: subject.id, total, minutes: exam || timed ? minutes : null,
+      subject: subject.id, ...(subject.shared ? {sharedKind:subject.kind_id} : {}), total, minutes: exam || timed ? minutes : null,
       mode: exam ? "exam" : "practice", topic: exam ? null : topic || null,
       rules: exam ? rules : null,
     };
