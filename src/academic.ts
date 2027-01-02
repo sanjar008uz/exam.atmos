@@ -21,7 +21,16 @@ export function academicProfile(prefs: Row | undefined, catalog: Row) {
   const savedCurriculum: Row[] = curriculum.filter((s:Row)=>(p.curriculumIds??[]).includes(s.id));
   const personal: string[] = Array.isArray(p.personalSubjects) ? p.personalSubjects : [];
   const names = new Set([...savedCurriculum.map(s=>normalized(s.name)),...personal.map(normalized)]);
-  const selected = offerings.filter(s=>(p.subjectIds??[]).includes(s.id)||names.has(normalized(s.name)));
-  return { university, faculty, offerings, curriculum, savedCurriculum, selected, personal };
+  const sharedIds = new Set<string>(p.sharedSubjectIds ?? []);
+  const shared: Row[] = university && (faculty || String(p.faculty ?? "").trim())
+    ? (catalog.sharedSubjects ?? []).filter((s:Row) => {
+      if (!faculty && !s.offering_id) return false;
+      const existing=offerings.some(o=>o.definition_id===s.id && o.kind_id===s.kind_id);
+      const blocked=(catalog.blockedShared??[]).some((o:Row)=>o.faculty_id===faculty?.id && o.definition_id===s.id && o.kind_id===s.kind_id);
+      return !existing && !blocked;
+    }).map((s:Row)=>({...s,shared:true,definition_id:s.id,faculty_id:faculty?.id,faculty:faculty?.name??p.faculty,university:university.name}))
+    : [];
+  const selected = [...offerings,...shared].filter(s=>(p.subjectIds??[]).includes(s.id)&&!s.shared || sharedIds.has(s.definition_id) || names.has(normalized(s.name)));
+  return { university, faculty, offerings, curriculum, savedCurriculum, selected, personal, shared };
 }
-export function completeAcademicProfile(p?:Row){return !!p?.universityId && !!(p.facultyId || String(p.faculty??"").trim()) && !!((p.subjectIds?.length??0)+(p.curriculumIds?.length??0)+(p.personalSubjects?.length??0));}
+export function completeAcademicProfile(p?:Row){return !!p?.universityId && !!(p.facultyId || String(p.faculty??"").trim()) && !!((p.subjectIds?.length??0)+(p.sharedSubjectIds?.length??0)+(p.curriculumIds?.length??0)+(p.personalSubjects?.length??0));}
