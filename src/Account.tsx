@@ -104,6 +104,7 @@ export function Account({
     universityId: null,
     facultyId: null,
     subjectIds: [],
+    sharedSubjectIds: [],
     curriculumIds: [],
     personalSubjects: [],
     year: 0,
@@ -126,6 +127,8 @@ export function Account({
   }, [p.theme, user]);
   const label = lang === "uz" ? "Mening fanlarim" : lang === "ru" ? "Мои предметы" : "My subjects";
   const subjects: Row[] = schools.subjects.filter((s: Row) => s.faculty_id === p.facultyId);
+  const shared = academicProfile({...p, personalSubjects:[]},schools).shared;
+  const sharedChoices = [...new Map(shared.filter(s=>!subjects.some(o=>o.definition_id===s.id)).map(s=>[s.id,s])).values()];
   const [program,setProgram]=useState("");
   const [manual,setManual] = useState<string>((p.personalSubjects ?? []).join("\n"));
   const curriculum: Row[] = (schools.curriculum ?? []).filter((s: Row) => s.faculty_id === p.facultyId);
@@ -228,7 +231,7 @@ export function Account({
                 {t("uni")}
                 <select value={p.universityId || ""} onChange={(e) => {
                   const u = schools.universities.find((s: Row) => s.id === e.target.value);
-                  edit({ ...p, universityId: u?.id ?? null, university: u?.name ?? "", facultyId: null, faculty: "", subjectIds: [], curriculumIds: [] }); setManual(""); setProgram("");
+                  edit({ ...p, universityId: u?.id ?? null, university: u?.name ?? "", facultyId: null, faculty: "", subjectIds: [], sharedSubjectIds: [], curriculumIds: [] }); setManual(""); setProgram("");
                 }}>
                   <option value="">{p.university || t("notSet")}</option>
                   {schools.universities.map((s: Row) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -238,7 +241,7 @@ export function Account({
                 {t("faculty")}
                 <select value={p.facultyId || ""} disabled={!p.universityId} onChange={(e) => {
                   const f = schools.faculties.find((s: Row) => s.id === e.target.value && s.university_id === p.universityId);
-                  edit({ ...p, facultyId: f?.id ?? null, faculty: f?.name ?? "", subjectIds: [], curriculumIds: [] }); setManual(""); setProgram("");
+                  edit({ ...p, facultyId: f?.id ?? null, faculty: f?.name ?? "", subjectIds: [], sharedSubjectIds: [], curriculumIds: [] }); setManual(""); setProgram("");
                 }}>
                   <option value="">{p.faculty || t("notSet")}</option>
                   {schools.faculties.filter((f: Row) => f.university_id === p.universityId).map((f: Row) => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -252,12 +255,17 @@ export function Account({
             {p.facultyId && <fieldset className="academic-subjects">
               <legend>{label} · {localLabel("Test fanlari","Доступные тесты","Exam subjects")}</legend>
               {subjects.length ? subjects.map((s) => <label key={s.id}>
-                <input type="checkbox" checked={(p.subjectIds ?? []).includes(s.id)} onChange={(e) => {
+                <input type="checkbox" checked={(p.subjectIds ?? []).includes(s.id) || (p.sharedSubjectIds??[]).includes(s.definition_id)} onChange={(e) => {
                   const checked = e.target.checked;
-                  edit((old: Row) => ({ ...old, subjectIds: checked ? [...new Set([...(old.subjectIds ?? []), s.id])] : (old.subjectIds ?? []).filter((id: string) => id !== s.id) }));
+                  edit((old: Row) => ({ ...old, subjectIds: checked ? [...new Set([...(old.subjectIds ?? []), s.id])] : (old.subjectIds ?? []).filter((id: string) => id !== s.id),sharedSubjectIds: (old.sharedSubjectIds??[]).filter((id:string)=>id!==s.definition_id) }));
                 }} />
                 {s.name}{!s.ready&&<small>{t("comingSoon")}</small>}
-              </label>) : <small>{t("noSubjects")}</small>}
+              </label>) : <small>{sharedChoices.length ? localLabel("Fakultetga alohida test biriktirilmagan. Quyidagi umumiy fanlardan tanlang.","Выберите общие предметы ниже.","Choose from the shared subjects below.") : t("noSubjects")}</small>}
+            </fieldset>}
+            {sharedChoices.length > 0 && p.universityId && (p.facultyId || p.faculty.trim()) && <fieldset className="academic-subjects">
+              <legend>{localLabel("Umumiy test fanlari","Общие тестовые предметы","Shared exam subjects")}</legend>
+              <small>{localLabel("Platformada mavjud testlar. O‘zingiz o‘qiydigan fanlarni belgilang.","Доступные тесты платформы. Выберите свои предметы.","Available platform tests. Select the subjects you study.")}</small>
+              {sharedChoices.map(s=><label key={s.id}><input type="checkbox" checked={(p.sharedSubjectIds??[]).includes(s.id)} onChange={e=>{const checked=e.target.checked;edit((old:Row)=>({...old,sharedSubjectIds:checked?[...new Set([...(old.sharedSubjectIds??[]),s.id])]:(old.sharedSubjectIds??[]).filter((id:string)=>id!==s.id)}));}}/>{s.name}</label>)}
             </fieldset>}
             {curriculum.length > 0 && <fieldset className="academic-subjects">
               <legend>{localLabel("Rasmiy o‘quv reja fanlari","Предметы учебного плана","Official curriculum subjects")}</legend>
