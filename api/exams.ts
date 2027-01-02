@@ -2,6 +2,7 @@ import { z } from "zod";
 import { check, settings, type C, type Query } from "./core";
 
 import { evaluate } from "../scoring";
+import { sharedOffering } from "./shared";
 
 export function mark(a: Record<string, any>) {
   const result =
@@ -26,10 +27,11 @@ const assessment = z
 
 export async function create(c: C) {
   const limits = settings(c);
-  const { id, subject, total, minutes, mode, rules, topic } = z
+  const { id, subject: requestedSubject, sharedKind, total, minutes, mode, rules, topic } = z
     .strictObject({
       id: z.uuid(),
       subject: z.uuid(),
+      sharedKind: z.uuid().optional(),
       total: z.int().positive().max(limits.count),
       minutes: z.int().positive().max(limits.minutes).nullable(),
       mode: z.enum(["practice", "exam"]).optional(),
@@ -42,6 +44,7 @@ export async function create(c: C) {
   const student = c.var.user.id;
   return c.json(
     await c.var.db.tx(async (q) => {
+      const subject = sharedKind ? await sharedOffering(q,student,requestedSubject,sharedKind) : requestedSubject;
       const inserted = await q(
         `insert into attempts(id,student,subject,total,minutes,points,started,expires,mode,rules,topic)
 values($1,$2,$3,$4,$5,$6,statement_timestamp(),statement_timestamp()+make_interval(mins=>$5),$7,$8::jsonb,$9)
@@ -190,3 +193,4 @@ and (seq<$5 or (seq=$5 and selected is not distinct from $3 and flag=$4)) return
   check(data, 409);
   return c.json(data);
 }
+
