@@ -12,6 +12,7 @@ const schema = z.strictObject({
   universityId: z.uuid().nullable().optional(),
   facultyId: z.uuid().nullable().optional(),
   subjectIds: z.array(z.uuid()).max(200).optional(),
+  sharedSubjectIds: z.array(z.uuid()).max(200).optional(),
   curriculumIds: z.array(z.uuid()).max(200).optional(),
   personalSubjects: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
   theme: z.enum(["system", "light", "dark"]),
@@ -27,6 +28,13 @@ export async function update(c: C) {
   const row = await c.var.db.tx(async (q) => {
     const { universityId, facultyId, subjectIds } = value;
     const selected = [...new Set(subjectIds ?? [])];
+    const shared = [...new Set(value.sharedSubjectIds ?? [])];
+    if (shared.length) {
+      check(universityId && (facultyId || value.faculty.trim()));
+      const rows = await q("select id from subject_definitions where id=any($1::uuid[])",shared);
+      check(rows.length===shared.length);
+    }
+    if (value.sharedSubjectIds) value.sharedSubjectIds=shared;
     check(!facultyId || universityId);
     const curriculum = [...new Set(value.curriculumIds ?? [])];
     check(!(selected.length || curriculum.length) || facultyId);
